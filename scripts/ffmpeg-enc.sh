@@ -125,10 +125,15 @@ fi
 
 export PKG_CONFIG_PATH="$prefix/lib/pkgconfig"
 export PKG_CONFIG_LIBDIR="$prefix/lib/pkgconfig"
-# WinLibs calls it pkgconf.
-if ! command -v "${cross}pkg-config" >/dev/null && ! command -v pkg-config >/dev/null; then
-  args+=(--pkg-config=pkgconf)
-fi
+# The first pkg-config there is: a cross build would look only for
+# "<cross prefix>pkg-config", which Ubuntu lacks, and WinLibs calls it
+# pkgconf. PKG_CONFIG_LIBDIR above keeps it to the libraries built here.
+for pc in "${cross}pkg-config" pkg-config pkgconf; do
+  if command -v "$pc" >/dev/null; then
+    args+=(--pkg-config="$pc")
+    break
+  fi
+done
 # configure's scratch files: Windows' TMPDIR has backslashes, which the
 # shell takes for escapes.
 mkdir -p "$build/tmp"

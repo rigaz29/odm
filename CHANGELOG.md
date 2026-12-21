@@ -6,6 +6,8 @@ All notable changes to ODM are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-21
+
 ### Added
 
 - Convert a downloaded video to H.265 in MP4: the New Download window has
@@ -1007,7 +1009,8 @@ All notable changes to ODM are documented here. The format is based on
   instance); no TCP port is opened unless `-serve` is given, and that
   listener requires a per-run token and rejects foreign origins.
 
-[Unreleased]: https://github.com/rigaz29/odm/compare/v0.7.2...HEAD
+[Unreleased]: https://github.com/rigaz29/odm/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/rigaz29/odm/releases/tag/v0.8.0
 [0.7.2]: https://github.com/rigaz29/odm/releases/tag/v0.7.2
 [0.7.1]: https://github.com/rigaz29/odm/releases/tag/v0.7.1
 [0.7.0]: https://github.com/rigaz29/odm/releases/tag/v0.7.0

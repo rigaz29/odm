@@ -173,6 +173,9 @@ type addRequest struct {
 	// Checksum is the hash the file must have: "sha256:<hex>", sha1,
 	// sha512, md5, or the hex alone.
 	Checksum string `json:"checksum"`
+	// Convert "hevc" converts the finished video to H.265 in MP4; empty
+	// keeps it as it comes.
+	Convert string `json:"convert"`
 	// Prompt marks a request a person started in the browser: the desktop
 	// UI may confirm it in the New Download window (202) rather than add it.
 	Prompt bool `json:"prompt"`
@@ -229,6 +232,10 @@ func (s *Server) handleAdd(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
 		return
 	}
+	if req.Convert != "" && req.Convert != engine.ConvertHEVC {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "convert must be hevc or empty"})
+		return
+	}
 	if len(req.SiteCookies) > 0 {
 		page := req.URL
 		if req.Page != "" {
@@ -248,6 +255,7 @@ func (s *Server) handleAdd(w http.ResponseWriter, r *http.Request) {
 		Queue:       strings.TrimSpace(req.Queue),
 		Description: strings.TrimSpace(req.Description),
 		Checksum:    sum,
+		Convert:     req.Convert,
 	}
 	if req.Stream != "" {
 		k := media.Kind(req.Stream)

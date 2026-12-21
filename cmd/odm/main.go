@@ -178,6 +178,11 @@ func main() {
 		func() string { return mgr.Settings().ToolUpdates })
 	keeper.Log = log.Printf
 	engine.EnsureTool = keeper.Ensure
+	// A video to convert waits while ODM asks whether to download
+	// ffmpeg-enc.
+	engine.WaitsForInstall = func(err error) bool {
+		return errors.Is(err, tools.ErrNeedsInstall) || errors.Is(err, tools.ErrNeedsConsent)
+	}
 
 	// Torrents run in odm-libtorrent, started when the first one needs it.
 	// Set before the queue starts, which may resume torrents.

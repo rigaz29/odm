@@ -4,6 +4,8 @@ import {
   added,
   categoryLabel,
   clock,
+  convertResult,
+  convertText,
   displayName,
   duration,
   etaText,
@@ -12,6 +14,7 @@ import {
   matchesFilter,
   matchesSearch,
   matchesTab,
+  percent,
   select,
   since,
   statusKind,
@@ -126,5 +129,34 @@ describe("select", () => {
     expect(run([["a", ""], ["c", "s"]])).toBe("abc");
     expect(run([["a", ""], ["c", "s"], ["b", "s"]])).toBe("ab");
     expect(run([["a", ""], ["e", "c"], ["c", "cs"]])).toBe("acde");
+  });
+});
+
+describe("conversion to H.265", () => {
+  it("shows the conversion's progress in place of the download's", () => {
+    const d = item({ status: "downloading", total: 1000, done: 1000, progress: 100, convert: true, converting: "running", convertProgress: 0.456 });
+    expect(statusKind(d)).toBe("converting");
+    expect(percent(d)).toBe(45);
+    expect(convertText(d)).toBe("Converting to H.265… 45%");
+    expect(convertText(item({ convert: true, converting: "waiting" }))).toBe("Waiting to convert…");
+    expect(convertText(item({ convert: true }))).toBe("");
+  });
+
+  it("says how it ended", () => {
+    expect(convertResult(item({ convert: true, convertedFrom: 45_000_000, total: 12_500_000, convertEncoder: "hevc_amf" }))).toBe(
+      `Converted to H.265: ${humanBytes(45_000_000)} → ${humanBytes(12_500_000)}`,
+    );
+    expect(convertResult(item({ convert: true, convertedFrom: 9, total: 9, convertEncoder: "copy" }))).toBe("Copied into MP4: the video was H.265 already");
+    expect(convertResult(item({ convert: true, convertNote: "not-smaller" }))).toBe("Not converted: the H.265 file was no smaller, so the original was kept");
+    expect(convertResult(item({ convert: true, convertNote: "failed", convertError: "libx265: out of memory" }))).toBe("Not converted: libx265: out of memory");
+    // Not asked for, or still running: nothing to say.
+    expect(convertResult(item({ convertNote: "stopped" }))).toBe("");
+    expect(convertResult(item({ convert: true, converting: "running" }))).toBe("");
+  });
+
+  it("is in Indonesian too", () => {
+    setLanguage("id");
+    expect(statusLabel("converting")).toBe("Mengonversi");
+    expect(convertResult(item({ convert: true, convertNote: "compact" }))).toBe("Tidak dikonversi: videonya AV1 atau VP9, yang kira-kira sama kecilnya dengan H.265");
   });
 });

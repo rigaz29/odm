@@ -1,6 +1,7 @@
 // The New Download form, as the Fyne UI's (internal/ui/dialogs_desktop.go,
 // newAddForm): the address, where and under what name to save it, and for a
-// stream or a video page its quality and audio, for a torrent its files.
+// stream or a video page its quality and audio and whether to convert it
+// to H.265, for a torrent its files.
 // Typing the address checks it (after a pause) and the card says what it
 // is; Start Download adds and starts it, Download Later only adds it. The
 // main window shows the form in a dialog, a download from the browser in a
@@ -9,7 +10,7 @@
 import { Download, FolderOpen, ListPlus, LoaderCircle } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { api } from "../api";
-import { type AddDefaults, type AddPrefill, type Item, ProbeResult } from "../bindings/odm/internal/gui/models";
+import { type AddDefaults, type AddPrefill, type ConvertStatus, type Item, ProbeResult } from "../bindings/odm/internal/gui/models";
 import { categoryLabel, displayName, humanBytes, statusKind, statusLabel, withExt } from "../format";
 import { t, tf } from "../i18n";
 import { cn } from "../lib/utils";
@@ -68,6 +69,12 @@ export function AddForm(props: {
   const [prio, setPrio] = useState<Record<number, number>>({});
   const [installing, setInstalling] = useState(false);
   const [installed, setInstalled] = useState(-1); // percent of its download, -1 unknown
+  // Convert: the finished video to H.265 in MP4; conv says whether this
+  // ODM can, and the encoder's download (ffmpeg-enc) while it installs.
+  const [convert, setConvert] = useState(false);
+  const [conv, setConv] = useState<ConvertStatus | null>(null);
+  const [encInstalling, setEncInstalling] = useState(false);
+  const [encInstalled, setEncInstalled] = useState(-1);
   const urlRef = useRef<HTMLInputElement>(null);
   // The category before a stream or video page set Video, to put back
   // when the address changes.
@@ -79,6 +86,7 @@ export function AddForm(props: {
   useEffect(() => {
     void Promise.all([api.addDefaults(), props.token ? api.prefill(props.token) : Promise.resolve(null)]).then(([d, p]) => {
       setDefaults(d);
+      setConvert(d.convert);
       setFolder(d.folder);
       setConnections(String(d.connections));
       setQueue(d.queue);
@@ -199,11 +207,39 @@ export function AddForm(props: {
     }
   };
 
+  useEffect(() => {
+    if (!encInstalling) return;
+    setEncInstalled(-1);
+    return api.onSetupProgress((p) => {
+      if (p.tool === "ffmpeg-enc" && p.total > 0) setEncInstalled(Math.floor((p.done / p.total) * 100));
+    });
+  }, [encInstalling]);
+
+  const installEncoder = async () => {
+    setEncInstalling(true);
+    setError("");
+    try {
+      await api.installTool("ffmpeg-enc");
+      setConv(await api.convertStatus());
+    } catch (e) {
+      setError(String((e as Error)?.message ?? e));
+    } finally {
+      setEncInstalling(false);
+    }
+  };
+
   const qualities = probe?.qualities ?? [];
   const audios = qualities[quality]?.audios ?? [];
   // A playlist or page the browser sent shows its rows before it is read.
   const waiting = !probe && (pre?.site || pre?.stream) && url.trim() === pre?.url.trim();
   const showQuality = qualities.length > 0 || waiting || probe?.kind === "stream" || probe?.kind === "site";
+  // A video, by what the check found or the category chosen; never a
+  // torrent, which may be a folder of anything.
+  const showConvert = probe?.kind !== "torrent" && (showQuality || probe?.video === true || category === "Video");
+  useEffect(() => {
+    if (showConvert && !conv) void api.convertStatus().then(setConv);
+  }, [showConvert, conv]);
+  const canConvert = conv?.state !== "missing";
   // A torrent with its files listed and every one left out has nothing to
   // download.
   const realFiles = (torrent?.files ?? []).filter((f) => !f.pad).length;
@@ -229,6 +265,7 @@ export function AddForm(props: {
         again,
         skip: torrent ? [...skip] : [],
         priorities: torrent ? prio : {},
+        convert: showConvert ? (convert && canConvert ? "hevc" : "keep") : "",
       });
       if (res.duplicate) {
         setDuplicate({ item: res.duplicate, start, sameTorrent: res.sameTorrent, noAgain: res.noAgain });
@@ -318,6 +355,34 @@ export function AddForm(props: {
               </Select>
             </Row>
           </>
+        )}
+        {showConvert && (
+          <Row label={t("Convert")} htmlFor="add-convert">
+            <Select id="add-convert" value={convert && canConvert ? "hevc" : "keep"} onChange={(e) => setConvert(e.target.value === "hevc")}>
+              <option value="keep">{t("Keep as downloaded")}</option>
+              <option value="hevc" disabled={!canConvert}>
+                {t("MP4 · H.265 (smaller file)")}
+              </option>
+            </Select>
+            {convert && conv?.state === "install" && (
+              <div className="mt-1.5 flex items-center gap-2">
+                <p className="min-w-0 flex-1 text-xs text-muted-foreground">
+                  {t("Converting needs ffmpeg-enc (about 8 MB), which ODM downloads once from its releases. Without it ODM asks when the download finishes.")}
+                </p>
+                <Button type="button" size="sm" disabled={encInstalling} onClick={() => void installEncoder()}>
+                  {encInstalling ? <LoaderCircle className="animate-spin" /> : <Download />} {encInstalling && encInstalled >= 0 ? `${encInstalled}%` : t("Install")}
+                </Button>
+              </div>
+            )}
+            {convert && conv?.state === "ready" && (
+              <p className="mt-1.5 text-xs text-muted-foreground">
+                {t("Converted once downloaded: on the graphics card when it can, else on the processor, which takes longer. The original is kept if the result is not smaller.")}
+              </p>
+            )}
+            {conv?.state === "missing" && (
+              <p className="mt-1.5 text-xs text-muted-foreground">{t("Converting needs an ffmpeg with an H.265 encoder (libx265): install one, or set its path in Options.")}</p>
+            )}
+          </Row>
         )}
         <Row label={t("Description")} htmlFor="add-desc">
           <Input id="add-desc" value={description} onChange={(e) => setDescription(e.target.value)} />

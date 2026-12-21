@@ -110,13 +110,15 @@ func TestMain(m *testing.M) {
 }
 
 // fakeFFmpegMain is ffmpeg for FAKE_FFMPEG: the output is the last
-// argument, the input the one after -i.
+// argument, the input the one after -i. It also stands in for an ffmpeg
+// that encodes (see fakeEncoder).
 func fakeFFmpegMain() {
 	args := os.Args[1:]
 	if os.Getenv("FAKE_FFMPEG") == "fail" {
 		fmt.Fprintln(os.Stderr, "Invalid data found when processing input")
 		os.Exit(1)
 	}
+	fakeEncoder(args)
 	in, concat := "", false
 	var inputs []string
 	for i, a := range args {

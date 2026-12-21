@@ -15,7 +15,7 @@ import { PieceMap, PRIORITY_NORMAL, PrioritySelect } from "../components/Torrent
 import { Button } from "../components/ui/button";
 import { Checkbox } from "../components/ui/checkbox";
 import { Input, Select } from "../components/ui/input";
-import { decimalText, displayName, etaText, humanBytes, speedText } from "../format";
+import { convertText, decimalText, displayName, etaText, humanBytes, speedText } from "../format";
 import { t, tf } from "../i18n";
 import { cn } from "../lib/utils";
 
@@ -101,7 +101,9 @@ export function ProgressWindow({ id }: { id: string }) {
   };
   const status = d.item.verifying
     ? t("Verifying checksum…")
-    : recording
+    : d.item.converting
+      ? convertText(d.item)
+      : recording
       ? t("Recording live stream…")
       : seeding
         ? t("Seeding: uploading to other peers…")

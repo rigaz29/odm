@@ -176,9 +176,24 @@ type Info struct {
 	OpenWhenDone bool    `json:"open_when_done"`
 	// Checksum is the hash the file must have ("sha256:…"), or "".
 	// Verifying is set while the finished file is hashed.
-	Checksum  string      `json:"checksum,omitempty"`
-	Verifying bool        `json:"verifying,omitempty"`
-	Chunks    []ChunkInfo `json:"chunks"`
+	Checksum  string `json:"checksum,omitempty"`
+	Verifying bool   `json:"verifying,omitempty"`
+	// Convert is ConvertHEVC when the finished video converts to H.265.
+	// Converting is "waiting" or "running" while it does, and
+	// ConvertProgress how far (0 to 1). Afterwards ConvertedFrom and
+	// ConvertedTo are the sizes before and after and ConvertEncoder the
+	// encoder ("copy" for a video that was H.265 already), or ConvertNote
+	// says why it was kept as it came (Note…), with ffmpeg's words in
+	// ConvertError.
+	Convert         string      `json:"convert,omitempty"`
+	Converting      string      `json:"converting,omitempty"`
+	ConvertProgress float64     `json:"convert_progress,omitempty"`
+	ConvertNote     string      `json:"convert_note,omitempty"`
+	ConvertError    string      `json:"convert_error,omitempty"`
+	ConvertedFrom   int64       `json:"converted_from,omitempty"`
+	ConvertedTo     int64       `json:"converted_to,omitempty"`
+	ConvertEncoder  string      `json:"convert_encoder,omitempty"`
+	Chunks          []ChunkInfo `json:"chunks"`
 	// Stream is "hls" or "dash" for a segmented download, "" for a file.
 	Stream string `json:"stream,omitempty"`
 	// Segments and SegmentsDone count a stream's media segments across

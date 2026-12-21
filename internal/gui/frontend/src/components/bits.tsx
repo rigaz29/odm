@@ -6,6 +6,7 @@ import type { ComponentType } from "react";
 import { useId } from "react";
 import type { Item } from "../bindings/odm/internal/gui/models";
 import { type StatusKind, percent, statusKind, statusLabel } from "../format";
+import { t } from "../i18n";
 import { cn } from "../lib/utils";
 
 type Icon = ComponentType<{ className?: string; strokeWidth?: number }>;
@@ -42,6 +43,7 @@ const badgeStyle: Record<StatusKind, string> = {
   error: "bg-red-500/10 text-red-700 ring-red-500/25 dark:text-red-400",
   complete: "bg-emerald-500/10 text-emerald-700 ring-emerald-500/25 dark:text-emerald-400",
   verifying: "bg-sky-500/10 text-sky-700 ring-sky-500/25 dark:text-sky-300",
+  converting: "bg-sky-500/10 text-sky-700 ring-sky-500/25 dark:text-sky-300",
   seeding: "bg-teal-500/10 text-teal-700 ring-teal-500/25 dark:text-teal-300",
 };
 
@@ -52,17 +54,25 @@ export function StatusBadge({ d }: { d: Item }) {
       {k === "recording" && <span className="size-1.5 animate-pulse rounded-full bg-rose-500" />}
       {k === "downloading" && <span className="accent-gradient size-1.5 rounded-full" />}
       {k === "seeding" && <span className="size-1.5 rounded-full bg-teal-500" />}
-      {statusLabel(k)}
+      {k === "converting" && d.converting === "waiting" ? t("Waiting to convert") : statusLabel(k)}
     </span>
   );
 }
 
-// ProgressBar is a thin bar: the accent while running, amber when
-// paused, red when failed, grey when waiting.
+// ProgressBar is a thin bar: the accent while running, sky while the video
+// converts, amber when paused, red when failed, grey when waiting.
 export function ProgressBar({ d, className }: { d: Item; className?: string }) {
   const k = statusKind(d);
   const fill =
-    k === "downloading" ? "accent-gradient" : k === "error" ? "bg-red-500" : k === "paused" ? "bg-amber-500" : "bg-zinc-400 dark:bg-zinc-600";
+    k === "downloading"
+      ? "accent-gradient"
+      : k === "converting"
+        ? "bg-sky-500"
+        : k === "error"
+          ? "bg-red-500"
+          : k === "paused"
+            ? "bg-amber-500"
+            : "bg-zinc-400 dark:bg-zinc-600";
   return (
     <div className={cn("h-1.5 overflow-hidden rounded-full bg-muted ring-1 ring-inset ring-border", className)}>
       <div className={cn("h-full rounded-full transition-[width] duration-500", fill)} style={{ width: `${percent(d)}%` }} />

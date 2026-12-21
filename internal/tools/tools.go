@@ -119,6 +119,20 @@ func FFmpeg() Tool {
 	return t
 }
 
+// FFmpegEnc is the ffmpeg that encodes (scripts/ffmpeg-enc.sh), which
+// converts a finished video to H.265 when the person asks for it; Windows
+// only (elsewhere the system's ffmpeg does it), installed when first
+// needed. It is a GPL program, apart from ODM: its release carries the
+// sources.
+func FFmpegEnc() Tool {
+	t := Tool{Name: "ffmpeg-enc", Repo: FFmpegRepo, TagPrefix: "ffmpeg-enc-", Files: []string{exe("ffmpeg-enc")}, OnDemand: true}
+	if runtime.GOOS == "windows" && runtime.GOARCH == "amd64" {
+		t.Asset = "ffmpeg-enc-win64.zip"
+		t.Sums = "ffmpeg-enc-win64.zip.sha256"
+	}
+	return t
+}
+
 // LibtorrentRepo publishes odm-libtorrent, the companion program for
 // torrents (see .github/workflows/odm-libtorrent.yml).
 var LibtorrentRepo = "rigaz29/odm"
@@ -146,7 +160,7 @@ func Libtorrent() Tool {
 }
 
 // All are the tools ODM keeps.
-func All() []Tool { return []Tool{YtDlp(), FFmpeg(), Libtorrent()} }
+func All() []Tool { return []Tool{YtDlp(), FFmpeg(), Libtorrent(), FFmpegEnc()} }
 
 // maxAsset bounds a download.
 const maxAsset = 512 << 20

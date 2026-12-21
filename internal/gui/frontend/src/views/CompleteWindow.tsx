@@ -8,7 +8,7 @@ import { api } from "../api";
 import type { Detail } from "../bindings/odm/internal/gui/models";
 import { Button } from "../components/ui/button";
 import { Checkbox } from "../components/ui/checkbox";
-import { displayName, humanBytes } from "../format";
+import { convertResult, displayName, humanBytes } from "../format";
 import { t, tf } from "../i18n";
 
 export function CompleteWindow({ id }: { id: string }) {
@@ -27,6 +27,8 @@ export function CompleteWindow({ id }: { id: string }) {
     [t("Saved to"), d.path],
     [t("Checksum"), d.checksumName ? tf("%s matches", d.checksumName) : t("Not checked")],
   ];
+  const converted = convertResult(d.item);
+  if (converted) rows.push([t("Conversion"), converted]);
   const done = (f?: () => Promise<void>) => () => {
     if (f) void f();
     api.closeWindow();

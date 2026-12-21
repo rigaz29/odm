@@ -26,6 +26,8 @@ type AddDefaults struct {
 	Categories  []string `json:"categories"`
 	Queues      []string `json:"queues"`
 	Queue       string   `json:"queue"`
+	// Convert: the Convert choice made last, offered again.
+	Convert bool `json:"convert"`
 }
 
 // AddPrefill is a download the browser handed over, for the window it
@@ -112,6 +114,10 @@ type CreateRequest struct {
 	// gives others engine.PriorityLow or engine.PriorityHigh.
 	Skip       []int       `json:"skip"`
 	Priorities map[int]int `json:"priorities"`
+	// Convert is the window's Convert row: "hevc" to convert the finished
+	// video to H.265 in MP4, "keep" to keep it as it comes, "" when the
+	// row was not shown (it is remembered only when it was).
+	Convert string `json:"convert"`
 }
 
 // CreateResult is the new download, or the one already in the list with
@@ -150,6 +156,7 @@ func (s *Service) AddDefaults() AddDefaults {
 	return AddDefaults{
 		Folder: st.SaveFolder(), Connections: st.Connections,
 		Categories: engine.Categories(), Queues: s.mgr.Queues(), Queue: engine.DefaultQueue,
+		Convert: st.AddConvert,
 	}
 }
 
@@ -531,8 +538,12 @@ func (s *Service) Create(r CreateRequest) (CreateResult, error) {
 		Description: strings.TrimSpace(r.Description),
 		Checksum:    sum, Connections: conns,
 		Category: r.Category, Queue: r.Queue, Headers: headers, Start: r.Start,
+		Convert: convertOption(r.Convert),
 	})
 	s.mgr.NoteSaveFolder(folder)
+	if r.Convert != "" {
+		s.mgr.NoteConvert(r.Convert == engine.ConvertHEVC)
+	}
 	if r.Token != "" {
 		s.DropPrefill(r.Token)
 	}

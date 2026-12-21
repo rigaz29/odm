@@ -211,6 +211,17 @@ app, or headless with a JSON API.
   once a day. Options > Downloads turns this off, updates them now, or
   points at copies of your own, which ODM otherwise also finds next to it
   or on PATH.
+- The New Download window's **Convert** row (shown for a stream, a video
+  page or a video file) can turn the finished video into H.265 in MP4,
+  usually a third of the size or less. ODM converts after the download, one
+  video at a time, on the graphics card when it can (NVIDIA NVENC, AMD AMF,
+  Intel Quick Sync) and otherwise with x265 on the processor, which takes
+  longer; Options > Downloads sets the quality. The original is kept when
+  the result is no smaller, when the video is AV1 or VP9 already, or when
+  the conversion is paused or fails, and the list says why. On Windows it
+  needs `ffmpeg-enc` (about 8 MB, `scripts/ffmpeg-enc.sh`, published by the
+  `ffmpeg-enc` workflow, GPL), which ODM downloads the first time it is
+  asked for; elsewhere it uses the system's ffmpeg, with libx265.
 - The extension's toolbar icon counts the media a page has loaded, and its
   popup lists them (from every frame) for players the button cannot find.
 - The extension's **Download with ODM** on a `magnet:` link hands ODM the
@@ -392,7 +403,7 @@ Scheduler and most Options are desktop only.
 | Method | Path | Purpose |
 | ------ | ---- | ------- |
 | GET / PUT | `/api/settings` | Read or update settings (applied immediately) |
-| GET / POST | `/api/downloads` | List downloads, or add `{"url","dir","connections","headers","speed_limit"}`; a magnet link is a torrent, and `"torrent": true` makes a `.torrent` address one |
+| GET / POST | `/api/downloads` | List downloads, or add `{"url","dir","connections","headers","speed_limit"}`; a magnet link is a torrent, and `"torrent": true` makes a `.torrent` address one; `"convert": "hevc"` converts the finished video to H.265 in MP4 |
 | POST | `/api/torrents` | Add a `.torrent` file sent as `multipart/form-data` in the field `torrent`, with `dir`, `file_name`, `category`, `queue`, `description` and `start` (`false` adds it stopped) |
 | GET / DELETE | `/api/downloads/{id}` | One download; `DELETE ?file=true` also deletes the file |
 | GET / POST | `/api/downloads/{id}/files` | A torrent's files (`index`, `path`, `size`, `done`, `priority`), or change them: `{"priorities": {"<index>": 0}}` leaves one out, 1 is low, 4 normal, 7 high |
@@ -481,6 +492,10 @@ extension/          MV3 browser extension source and native-host manifests
 `odm-libtorrent`, downloaded by ODM for torrents, is built with
 libtorrent (BSD-3-Clause), Boost (BSL-1.0), OpenSSL (Apache-2.0) and
 nlohmann/json (MIT); its archive carries their licences.
+
+`ffmpeg-enc`, downloaded by ODM to convert videos, is FFmpeg with x265 and
+so GPL 2 or later; it is a separate program ODM runs, and its release
+carries the sources of everything built into it.
 
 ODM is an independent implementation. It ships no code, binaries, assets or
 data from any other product, and it does not bypass copy protection or

@@ -554,6 +554,19 @@ function Programs({ o, set }: TabProps) {
           {t("The site then sees you signed in: YouTube asks some visitors to sign in to confirm they are not a bot. “The browser you download from” works in every browser with ODM's extension, Chrome included: the extension sends the site's cookies along with the video. For a browser named here, yt-dlp reads its cookies itself, which works with Firefox; Chrome, Edge and other Chromium browsers lock their cookies while open, and recent Chrome encrypts them.")}
         </p>
       </div>
+      <div className="space-y-1.5">
+        <label className="text-sm" htmlFor="opt-convert">
+          {t("Videos converted to H.265:")}
+        </label>
+        <Select id="opt-convert" className="w-56" value={o.convertQuality} onChange={(e) => set({ convertQuality: e.target.value })}>
+          <option value="high">{t("Higher quality, larger file")}</option>
+          <option value="balanced">{t("Balanced")}</option>
+          <option value="small">{t("Smaller file, lower quality")}</option>
+        </Select>
+        <p className="text-xs text-muted-foreground">
+          {t("For a download whose Convert is MP4 · H.265 in the New Download window. ODM converts on the graphics card when it can (NVIDIA, AMD, Intel), else with x265 on the processor, and keeps the original if the result is not smaller.")}
+        </p>
+      </div>
       <div className="space-y-2 border-t border-border pt-3">
         <Check label={t("Download and update yt-dlp and ffmpeg automatically")} checked={o.toolUpdates} onChange={(v) => set({ toolUpdates: v })} />
         <div className="flex items-center gap-3">

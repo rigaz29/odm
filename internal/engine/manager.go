@@ -86,6 +86,7 @@ func NewManager(settings Settings, settingsPath string) *Manager {
 	setUserAgent(settings.UserAgent)
 	setCategories(settings.CategoryDefs)
 	setFFmpegPath(settings.FFmpegPath)
+	setConvertQuality(settings.ConvertQuality)
 	setYtDlpPath(settings.YtDlpPath)
 	setYtDlpCookies(settings.YtDlpCookies)
 	setTorrentSettings(settings.Torrent)
@@ -386,6 +387,7 @@ func (m *Manager) UpdateSettings(next Settings) Settings {
 	setUserAgent(next.UserAgent)
 	setCategories(next.CategoryDefs)
 	setFFmpegPath(next.FFmpegPath)
+	setConvertQuality(next.ConvertQuality)
 	setYtDlpPath(next.YtDlpPath)
 	setYtDlpCookies(next.YtDlpCookies)
 	if next.YtDlpCookies != CookiesFromExtension {
@@ -431,6 +433,17 @@ func (m *Manager) NoteSaveFolder(dir string) {
 		return
 	}
 	st.LastDir = dir
+	m.UpdateSettings(st)
+}
+
+// NoteConvert remembers the New Download window's Convert choice, which
+// it offers next time.
+func (m *Manager) NoteConvert(on bool) {
+	st := m.Settings()
+	if st.AddConvert == on {
+		return
+	}
+	st.AddConvert = on
 	m.UpdateSettings(st)
 }
 
@@ -990,6 +1003,9 @@ type AddOptions struct {
 	// ParseChecksum reads. One it cannot read is ignored: callers check it
 	// first to tell the person.
 	Checksum string
+	// Convert is ConvertHEVC to convert the finished video to H.265 in
+	// MP4; "" keeps it as it comes. A torrent ignores it.
+	Convert string
 	// Stream makes this a segmented (HLS/DASH) download; URL is then the
 	// manifest the stream was found at.
 	Stream *StreamJob
@@ -1031,6 +1047,9 @@ func (m *Manager) Create(o AddOptions) Info {
 	d.Queue = queue
 	d.Description = o.Description
 	d.Checksum, _ = ParseChecksum(o.Checksum)
+	if o.Convert == ConvertHEVC && o.Torrent == nil && !IsMagnet(o.URL) {
+		d.Convert = ConvertHEVC
+	}
 	if o.Stream != nil {
 		sj := *o.Stream
 		d.Stream = &sj

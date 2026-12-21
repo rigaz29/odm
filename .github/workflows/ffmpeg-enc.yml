@@ -1,0 +1,158 @@
+# Builds ffmpeg-enc, the ffmpeg that encodes (scripts/ffmpeg-enc.sh), and
+# publishes it as a release, which ODM finds by the tag prefix
+# (internal/tools: FFmpegEnc) when a video is to be converted to H.265.
+# Push a tag named after the FFmpeg release and a build number to run it:
+#
+#   git tag ffmpeg-enc-n8.1.4-1 && git push origin ffmpeg-enc-n8.1.4-1
+#
+# Run by hand (Actions → ffmpeg-enc → Run workflow), it builds and keeps
+# the zip as the run's artifact, with no release.
+#
+# Every source is checked: FFmpeg against its signature, the others
+# against the SHA-256 written here (bump them with the versions). The
+# release is marked as a pre-release so that it never counts as this
+# repository's latest release, which ODM's update check reads.
+# The result is GPL 2 or later (x265): the release carries the sources of
+# everything built into it, the script that built it and the licences.
+name: ffmpeg-enc
+
+on:
+  push:
+    tags: ["ffmpeg-enc-n*"]
+  workflow_dispatch:
+    inputs:
+      ffmpeg:
+        description: FFmpeg version
+        default: "8.1.4"
+
+permissions:
+  contents: write
+
+env:
+  X265_VERSION: "4.2"
+  X265_SHA256: 40b1ea0453e0309f0eba934e0ddf533f8f6295966679e8894e8f1c1c8d5e1210
+  # n12.2: the newest headers whose NVENC still runs on NVIDIA drivers from
+  # 2024 (551.76 and later); each newer one asks for a newer driver.
+  NVCODEC_VERSION: n12.2.72.0
+  NVCODEC_SHA256: dbeaec433d93b850714760282f1d0992b1254fc3b5a6cb7d76fc1340a1e47563
+  AMF_VERSION: v1.5.3
+  AMF_SHA256: 0f521ad98041f8001147cded4a660127f18b1c27a801a5cd691bda1fa48381be
+  LIBVPL_VERSION: v2.17.0
+  LIBVPL_SHA256: 4de3e2faf1e8307fb282e4a43f443191810f6a6b0a484fffa7995ba1c814c6ec
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            gcc-mingw-w64-x86-64 g++-mingw-w64-x86-64 binutils-mingw-w64-x86-64 \
+            cmake ninja-build nasm pkg-config make zip gnupg
+
+      - name: Sources, checked
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            tag="${GITHUB_REF_NAME#ffmpeg-enc-n}"   # 8.1.4-1
+            ver="${tag%-*}"                          # 8.1.4
+          else
+            ver="${{ inputs.ffmpeg }}"
+          fi
+          echo "FFMPEG_VERSION=$ver" >> "$GITHUB_ENV"
+          mkdir dl src
+          cd dl
+          curl -fsSLO "https://ffmpeg.org/releases/ffmpeg-$ver.tar.xz"
+          curl -fsSLO "https://ffmpeg.org/releases/ffmpeg-$ver.tar.xz.asc"
+          # FFmpeg release signing key <ffmpeg-devel@ffmpeg.org>
+          key=FCF986EA15E6E293A5644F10B4322F04D67658D8
+          curl -fsSL "https://keyserver.ubuntu.com/pks/lookup?op=get&search=0x$key" | gpg --batch --import
+          gpg --batch --status-fd 1 --verify "ffmpeg-$ver.tar.xz.asc" "ffmpeg-$ver.tar.xz" | grep -q "VALIDSIG $key"
+          curl -fsSLO "https://download.videolan.org/videolan/x265/x265_$X265_VERSION.tar.gz"
+          curl -fsSL -o "nv-codec-headers-$NVCODEC_VERSION.tar.gz" \
+            "https://github.com/FFmpeg/nv-codec-headers/archive/refs/tags/$NVCODEC_VERSION.tar.gz"
+          curl -fsSLO "https://github.com/GPUOpen-LibrariesAndSDKs/AMF/releases/download/$AMF_VERSION/AMF-headers-$AMF_VERSION.tar.gz"
+          curl -fsSL -o "libvpl-$LIBVPL_VERSION.tar.gz" \
+            "https://github.com/intel/libvpl/archive/refs/tags/$LIBVPL_VERSION.tar.gz"
+          sha256sum -c <<EOF
+          $X265_SHA256  x265_$X265_VERSION.tar.gz
+          $NVCODEC_SHA256  nv-codec-headers-$NVCODEC_VERSION.tar.gz
+          $AMF_SHA256  AMF-headers-$AMF_VERSION.tar.gz
+          $LIBVPL_SHA256  libvpl-$LIBVPL_VERSION.tar.gz
+          EOF
+          cd ../src
+          unpack() { mkdir "$1" && tar -xf "../dl/$2" -C "$1" --strip-components=1; }
+          unpack ffmpeg "ffmpeg-$ver.tar.xz"
+          unpack x265 "x265_$X265_VERSION.tar.gz"
+          unpack nv-codec-headers "nv-codec-headers-$NVCODEC_VERSION.tar.gz"
+          unpack amf "AMF-headers-$AMF_VERSION.tar.gz"
+          unpack libvpl "libvpl-$LIBVPL_VERSION.tar.gz"
+
+      - name: Build
+        run: bash scripts/ffmpeg-enc.sh src out x86_64-w64-mingw32-
+
+      - name: Check
+        run: |
+          # The encoders ODM tries must be in, and the program must need
+          # no DLL Windows lacks.
+          x86_64-w64-mingw32-objdump -p out/ffmpeg-enc.exe | grep "DLL Name" | sort -u | tee dlls.txt
+          if grep -viE "DLL Name: (kernel32|advapi32|shell32|ole32|user32|gdi32|bcrypt|msvcrt|ws2_32|shlwapi|psapi|api-ms-win-[a-z0-9-]+)\.dll" dlls.txt; then
+            echo "unexpected DLL"; exit 1
+          fi
+          strings out/ffmpeg-enc.exe | grep -q "libx265 H.265 / HEVC"
+          strings out/ffmpeg-enc.exe | grep -q "hevc_amf"
+          strings out/ffmpeg-enc.exe | grep -q "hevc_nvenc"
+          strings out/ffmpeg-enc.exe | grep -q "hevc_qsv"
+
+      - name: Package
+        run: |
+          mkdir pkg
+          cp out/ffmpeg-enc.exe pkg/
+          cp src/ffmpeg/COPYING.GPLv2 pkg/COPYING.GPLv2.txt
+          cp src/ffmpeg/LICENSE.md pkg/LICENSE-FFmpeg.md
+          cp src/x265/COPYING pkg/COPYING-x265.txt
+          cp src/libvpl/LICENSE pkg/LICENSE-libvpl.txt
+          cp scripts/ffmpeg-enc.sh pkg/
+          {
+            echo "FFmpeg $FFMPEG_VERSION with encoders, built for Ochi Download Manager"
+            echo "with ffmpeg-enc.sh from $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/commit/$GITHUB_SHA."
+            echo
+            echo "It converts a finished video to H.265 in MP4 when asked to: with the"
+            echo "graphics card's encoder (NVIDIA NVENC, AMD AMF, Intel Quick Sync) when"
+            echo "there is one, else with x265 on the processor."
+            echo
+            echo "Licence: GPL 2 or later (COPYING.GPLv2.txt), as it includes x265."
+            echo "Built in, with their sources in ffmpeg-enc-sources.tar, attached to"
+            echo "the same release:"
+            echo "  FFmpeg $FFMPEG_VERSION         https://ffmpeg.org/releases/ffmpeg-$FFMPEG_VERSION.tar.xz"
+            echo "  x265 $X265_VERSION             https://download.videolan.org/videolan/x265/x265_$X265_VERSION.tar.gz"
+            echo "  libvpl $LIBVPL_VERSION      https://github.com/intel/libvpl (MIT)"
+            echo "  nv-codec-headers $NVCODEC_VERSION   https://github.com/FFmpeg/nv-codec-headers (MIT)"
+            echo "  AMF headers $AMF_VERSION   https://github.com/GPUOpen-LibrariesAndSDKs/AMF (MIT)"
+          } > pkg/README.txt
+          (cd pkg && zip -9 ../ffmpeg-enc-win64.zip *)
+          sha256sum ffmpeg-enc-win64.zip > ffmpeg-enc-win64.zip.sha256
+          # The corresponding source: the archives built from, and the script.
+          tar -cf ffmpeg-enc-sources.tar -C dl . -C ../scripts ffmpeg-enc.sh
+          ls -l pkg ffmpeg-enc-win64.zip ffmpeg-enc-sources.tar
+          cat ffmpeg-enc-win64.zip.sha256
+
+      - name: Keep the build
+        if: github.ref_type != 'tag'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ffmpeg-enc-win64
+          path: |
+            ffmpeg-enc-win64.zip
+            ffmpeg-enc-win64.zip.sha256
+
+      - name: Release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" ffmpeg-enc-win64.zip ffmpeg-enc-win64.zip.sha256 ffmpeg-enc-sources.tar \
+            --title "ffmpeg with encoders $FFMPEG_VERSION for ODM" \
+            --notes-file pkg/README.txt --prerelease --latest=false

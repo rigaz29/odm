@@ -15,6 +15,7 @@ export {
     Card,
     CategoryOption,
     Chunk,
+    ConvertStatus,
     CreateRequest,
     CreateResult,
     Detail,

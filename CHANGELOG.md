@@ -6,6 +6,27 @@ All notable changes to ODM are documented here. The format is based on
 
 ## [Unreleased]
 
+### Added
+
+- Convert a downloaded video to H.265 in MP4: the New Download window has
+  a Convert row for a stream, a video page or a video file, which it
+  remembers. ODM converts once the download is complete (and its checksum
+  checked), one video at a time, with the graphics card's encoder (NVIDIA
+  NVENC, AMD AMF, Intel Quick Sync), falling back to x265 on the processor
+  where the card has none. A 1080p60 sample of 45 MB took 9 s on an AMD
+  card (14.8 MB) and 34 s with x265 (12.5 MB). The list shows "Converting"
+  with its progress, and the Download complete window the sizes before and
+  after. The original is kept when the result is no smaller, when the video
+  is AV1 or VP9 already, when no encoder works, or when the download is
+  paused while it converts; a video that is H.265 already is only copied
+  into MP4. Options > Downloads sets the quality (higher, balanced,
+  smaller). `POST /api/downloads` takes `"convert": "hevc"`.
+- `ffmpeg-enc` (`scripts/ffmpeg-enc.sh`, the `ffmpeg-enc` workflow): an
+  ffmpeg with x265 and the graphics cards' H.265 encoders, about 8 MB,
+  which ODM downloads on Windows the first time a video is to be
+  converted, asking first unless automatic downloads are on. It is GPL
+  2 or later; its release carries the sources built into it.
+
 ## [0.7.2] - 2026-11-26
 
 ### Fixed

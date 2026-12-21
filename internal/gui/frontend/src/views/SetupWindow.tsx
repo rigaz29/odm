@@ -139,7 +139,9 @@ function ToolRow({ tool, progress }: { tool: SetupTool; progress?: ToolDone }) {
       ? t("Downloads videos from YouTube, TikTok and other sites.")
       : tool.name === "ffmpeg"
         ? t("Joins a video with its audio and saves live streams as MP4.")
-        : t("Downloads torrents and magnet links.");
+        : tool.name === "ffmpeg-enc"
+          ? t("Converts videos to H.265 when asked to.")
+          : t("Downloads torrents and magnet links.");
   const found = tool.state === "found";
   return (
     <li className="flex items-center gap-3 px-3 py-2.5">

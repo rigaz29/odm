@@ -187,6 +187,12 @@ type Settings struct {
 	// streams that come as separate video and audio. Empty: look next to
 	// ODM, then on PATH.
 	FFmpegPath string `json:"ffmpeg_path,omitempty"`
+	// ConvertQuality is how a video converted to H.265 looks:
+	// ffmpeg.QualityHigh, QualityBalanced (the default, "") or
+	// QualitySmall. AddConvert is the New Download window's last Convert
+	// choice, which it offers next time.
+	ConvertQuality string `json:"convert_quality,omitempty"`
+	AddConvert     bool   `json:"add_convert,omitempty"`
 	// YtDlpPath points at yt-dlp (the program or its folder), which reads
 	// video sites' pages such as YouTube's. Empty: look next to ODM, then
 	// on PATH.

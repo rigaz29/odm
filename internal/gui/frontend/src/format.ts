@@ -68,10 +68,11 @@ export function since(iso: string, now = Date.now()): number {
   return isNaN(at) || at < Date.parse("2000-01-01") ? 0 : (now - at) / 1000;
 }
 
-export type StatusKind = "downloading" | "recording" | "paused" | "queued" | "error" | "complete" | "verifying" | "seeding";
+export type StatusKind = "downloading" | "recording" | "paused" | "queued" | "error" | "complete" | "verifying" | "converting" | "seeding";
 
 export function statusKind(d: Item): StatusKind {
   if (d.verifying) return "verifying";
+  if (d.converting) return "converting"; // the finished video, to H.265
   if (d.seeding) return "seeding"; // a finished torrent uploading
   if (d.status === "downloading") return d.live ? "recording" : "downloading";
   return (["paused", "queued", "error", "complete"].includes(d.status) ? d.status : "queued") as StatusKind;
@@ -93,12 +94,53 @@ export function statusLabel(k: StatusKind): string {
       return t("Complete");
     case "verifying":
       return t("Verifying checksum");
+    case "converting":
+      return t("Converting");
     case "seeding":
       return t("Seeding");
   }
 }
 
-export const percent = (d: Item) => (d.total > 0 ? Math.min(100, Math.floor(d.progress)) : 0);
+// percent is how far a download is; while its video converts, how far the
+// conversion is.
+export const percent = (d: Item) =>
+  d.converting === "running" ? Math.min(100, Math.floor(d.convertProgress * 100)) : d.total > 0 ? Math.min(100, Math.floor(d.progress)) : 0;
+
+// convertText says how a conversion to H.265 goes: "Converting to
+// H.265… 45%", "Waiting to convert…", "" when there is none.
+export function convertText(d: Item): string {
+  if (d.converting === "waiting") return t("Waiting to convert…");
+  if (d.converting === "running") return `${t("Converting to H.265…")} ${percent(d)}%`;
+  return "";
+}
+
+// convertResult says how a conversion ended: the sizes before and after,
+// or why the file was kept as it came; "" for none.
+export function convertResult(d: Item): string {
+  if (!d.convert || d.converting) return "";
+  if (d.convertedFrom > 0) {
+    return d.convertEncoder === "copy"
+      ? t("Copied into MP4: the video was H.265 already")
+      : tf("Converted to H.265: %s → %s", humanBytes(d.convertedFrom), humanBytes(d.total));
+  }
+  switch (d.convertNote) {
+    case "no-encoder":
+      return t("Not converted: no ffmpeg that encodes H.265 was found");
+    case "no-video":
+      return t("Not converted: the file holds no video");
+    case "compact":
+      return t("Not converted: the video is AV1 or VP9, about as small as H.265");
+    case "not-smaller":
+      return t("Not converted: the H.265 file was no smaller, so the original was kept");
+    case "stopped":
+      return t("Not converted: the conversion was stopped");
+    case "already-hevc":
+      return t("Not converted: the video is H.265 in MP4 already");
+    case "failed":
+      return d.convertError ? tf("Not converted: %s", d.convertError) : t("Not converted: ffmpeg failed");
+  }
+  return "";
+}
 
 // displayName is the name shown for a download: its file name, or until a
 // probe names it (and when that failed), the last part of its address.

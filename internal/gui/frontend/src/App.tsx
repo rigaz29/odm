@@ -67,7 +67,7 @@ import { t, tf } from "./i18n";
 import { cn } from "./lib/utils";
 import type { Command } from "./palette";
 
-const rank: Record<string, number> = { downloading: 0, recording: 0, verifying: 1, queued: 2, paused: 3, error: 4, seeding: 5, complete: 5 };
+const rank: Record<string, number> = { downloading: 0, recording: 0, verifying: 1, converting: 1, queued: 2, paused: 3, error: 4, seeding: 5, complete: 5 };
 const text = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" });
 
 // compareBy orders the list by a column.

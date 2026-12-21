@@ -67,6 +67,18 @@ type Download struct {
 	// Checksum is the hash the finished file must have, "algo:hex" as
 	// ParseChecksum gives it, or "".
 	Checksum string
+	// Convert is ConvertHEVC to convert the finished video to H.265 in
+	// MP4 (convert.go), "" to keep it as it comes. After a conversion
+	// ConvertedFrom and ConvertedTo are its sizes before and after, and
+	// ConvertEncoder the
+	// encoder; when it was kept as it came, ConvertNote says why (Note…)
+	// and ConvertError gives ffmpeg's words, if any.
+	Convert        string
+	ConvertNote    string
+	ConvertError   string
+	ConvertedFrom  int64
+	ConvertedTo    int64
+	ConvertEncoder string
 
 	Total   int64
 	RangeOK bool
@@ -172,6 +184,12 @@ type Download struct {
 	discardPart bool
 	changed     bool
 	verifying   bool // the finished file is being hashed
+	// convState is convertWaiting or convertRunning while the finished
+	// file converts, convProgress how far (0 to 1), and convCancel stops
+	// it (Pause).
+	convState    string
+	convProgress float64
+	convCancel   func()
 	// replace makes finish overwrite the file at the final name: set while a
 	// synchronization queue fetches a changed file again.
 	replace bool
@@ -1955,6 +1973,14 @@ func (d *Download) finish() error {
 	if err := d.verifyChecksum(tmp); err != nil {
 		return err
 	}
+	if conv := d.convertFile(dir, name); conv != name {
+		name = conv
+		final = filepath.Join(dir, name)
+		tmp = final + ".odmpart"
+	}
+	if d.isRemoved() {
+		return errRemoved
+	}
 	d.mu.Lock()
 	replace := d.replace
 	d.mu.Unlock()
@@ -2090,7 +2116,10 @@ func numberedName(name string, n int) string {
 }
 
 // Pause stops the running transfer, preserving progress.
-func (d *Download) Pause() { d.stop(nil) }
+func (d *Download) Pause() {
+	d.stopConverting() // a conversion stops, the file kept as it came
+	d.stop(nil)
+}
 
 // abandon stops the download for removal. A live recording, which a Pause
 // finishes into a file, then assembles nothing (see recordLive).
@@ -2192,22 +2221,28 @@ type State struct {
 	Single       bool              `json:"single,omitempty"`
 	// Restarted: the single connection disagreed too, and the partial file
 	// was discarded once already.
-	Restarted    bool        `json:"restarted,omitempty"`
-	Alone        bool        `json:"alone,omitempty"`
-	Replace      bool        `json:"replace,omitempty"`
-	CategoryName string      `json:"category_name,omitempty"`
-	Queue        string      `json:"queue,omitempty"`
-	Description  string      `json:"description,omitempty"`
-	Order        int         `json:"order,omitempty"`
-	Checksum     string      `json:"checksum,omitempty"`
-	Status       Status      `json:"status"`
-	Err          string      `json:"error,omitempty"`
-	Chunks       []*Chunk    `json:"chunks"`
-	Stream       *StreamJob  `json:"stream,omitempty"`
-	Site         *SiteJob    `json:"site,omitempty"`
-	Torrent      *TorrentJob `json:"torrent,omitempty"`
-	CreatedAt    time.Time   `json:"created_at"`
-	UpdatedAt    time.Time   `json:"updated_at"`
+	Restarted      bool        `json:"restarted,omitempty"`
+	Alone          bool        `json:"alone,omitempty"`
+	Replace        bool        `json:"replace,omitempty"`
+	CategoryName   string      `json:"category_name,omitempty"`
+	Queue          string      `json:"queue,omitempty"`
+	Description    string      `json:"description,omitempty"`
+	Order          int         `json:"order,omitempty"`
+	Checksum       string      `json:"checksum,omitempty"`
+	Convert        string      `json:"convert,omitempty"`
+	ConvertNote    string      `json:"convert_note,omitempty"`
+	ConvertError   string      `json:"convert_error,omitempty"`
+	ConvertedFrom  int64       `json:"converted_from,omitempty"`
+	ConvertedTo    int64       `json:"converted_to,omitempty"`
+	ConvertEncoder string      `json:"convert_encoder,omitempty"`
+	Status         Status      `json:"status"`
+	Err            string      `json:"error,omitempty"`
+	Chunks         []*Chunk    `json:"chunks"`
+	Stream         *StreamJob  `json:"stream,omitempty"`
+	Site           *SiteJob    `json:"site,omitempty"`
+	Torrent        *TorrentJob `json:"torrent,omitempty"`
+	CreatedAt      time.Time   `json:"created_at"`
+	UpdatedAt      time.Time   `json:"updated_at"`
 }
 
 // State snapshots the download for persistence.
@@ -2249,6 +2284,8 @@ func (d *Download) State() State {
 		BaseDir: d.BaseDir, Headers: d.Headers, Connections: d.Connections, SpeedLimit: d.SpeedLimit,
 		OpenWhenDone: d.OpenWhenDone, CategoryName: d.CategoryName,
 		Queue: d.Queue, Description: d.Description, Order: d.Order, Checksum: d.Checksum,
+		Convert: d.Convert, ConvertNote: d.ConvertNote, ConvertError: d.ConvertError,
+		ConvertedFrom: d.ConvertedFrom, ConvertedTo: d.ConvertedTo, ConvertEncoder: d.ConvertEncoder,
 		Total: d.Total, RangeOK: d.RangeOK, ETag: d.ETag, LastModified: d.LastModified,
 		Single: d.single, Restarted: d.restarted, Alone: d.alone, Replace: d.replace, Status: status, Err: d.Err,
 		Chunks: chunks, Stream: stream, Site: site, Torrent: tor, CreatedAt: d.CreatedAt, UpdatedAt: time.Now(),
@@ -2282,6 +2319,8 @@ func Restore(s State, client *http.Client) *Download {
 	d.Description = s.Description
 	d.Order = s.Order
 	d.Checksum = s.Checksum
+	d.Convert, d.ConvertNote, d.ConvertError = s.Convert, s.ConvertNote, s.ConvertError
+	d.ConvertedFrom, d.ConvertedTo, d.ConvertEncoder = s.ConvertedFrom, s.ConvertedTo, s.ConvertEncoder
 	d.Chunks = s.Chunks
 	d.Stream = s.Stream
 	if s.Stream != nil {
@@ -2384,6 +2423,9 @@ func (d *Download) infoLocked() Info {
 		RangeOK: d.RangeOK, Category: d.category(), Queue: d.Queue, Description: d.Description, Order: d.Order, Chunks: chunks,
 		SpeedLimit: d.SpeedLimit, OpenWhenDone: d.OpenWhenDone,
 		Checksum: d.Checksum, Verifying: d.verifying,
+		Convert: d.Convert, Converting: d.convState, ConvertProgress: d.convProgress,
+		ConvertNote: d.ConvertNote, ConvertError: d.ConvertError,
+		ConvertedFrom: d.ConvertedFrom, ConvertedTo: d.ConvertedTo, ConvertEncoder: d.ConvertEncoder,
 		Stream: stream, Segments: d.streamSegs, SegmentsDone: d.streamHave,
 		Live:    d.Stream != nil && d.Stream.Live,
 		Site:    d.Site != nil,

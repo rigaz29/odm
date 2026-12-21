@@ -38,6 +38,15 @@ type Item struct {
 	Site        bool   `json:"site"`
 	Stream      string `json:"stream"`
 	Verifying   bool   `json:"verifying"`
+	// Convert and the rest: the conversion to H.265 (engine.Info).
+	Convert         bool    `json:"convert"`
+	Converting      string  `json:"converting"`
+	ConvertProgress float64 `json:"convertProgress"`
+	ConvertNote     string  `json:"convertNote"`
+	ConvertError    string  `json:"convertError"`
+	ConvertedFrom   int64   `json:"convertedFrom"`
+	ConvertedTo     int64   `json:"convertedTo"`
+	ConvertEncoder  string  `json:"convertEncoder"`
 	// A torrent: Seeding while it uploads after finishing, at UploadSpeed;
 	// Uploaded in all; Peers and Seeds connected.
 	Torrent     bool      `json:"torrent"`
@@ -231,8 +240,15 @@ func itemOf(d engine.Info) Item {
 		Total: d.Total, Done: d.Done, Progress: d.Progress,
 		Category: d.Category, Queue: d.Queue, Order: d.Order, Description: d.Description,
 		Live: d.Live, Site: d.Site, Stream: d.Stream, Verifying: d.Verifying,
+		Convert: d.Convert == engine.ConvertHEVC, Converting: d.Converting, ConvertProgress: d.ConvertProgress,
+		ConvertNote: d.ConvertNote, ConvertError: d.ConvertError,
+		ConvertedFrom: d.ConvertedFrom, ConvertedTo: d.ConvertedTo, ConvertEncoder: d.ConvertEncoder,
 		CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt,
 		Torrent: d.Torrent, Seeding: d.Seeding, Uploaded: d.Uploaded,
+	}
+	if d.ConvertedTo > 0 && d.Status == engine.StatusComplete {
+		// The file on disk is the converted one: its size is the one shown.
+		it.Total, it.Done = d.ConvertedTo, d.ConvertedTo
 	}
 	if d.Status == engine.StatusDownloading || d.Seeding {
 		it.UploadSpeed, it.Peers, it.Seeds = d.UploadSpeed, d.Peers, d.Seeds

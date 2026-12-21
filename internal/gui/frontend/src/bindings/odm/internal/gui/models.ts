@@ -55,6 +55,11 @@ export class AddDefaults {
     "queues": string[];
     "queue": string;
 
+    /**
+     * Convert: the Convert choice made last, offered again.
+     */
+    "convert": boolean;
+
     /** Creates a new AddDefaults instance. */
     constructor($$source: Partial<AddDefaults> = {}) {
         if (!("folder" in $$source)) {
@@ -71,6 +76,9 @@ export class AddDefaults {
         }
         if (!("queue" in $$source)) {
             this["queue"] = "";
+        }
+        if (!("convert" in $$source)) {
+            this["convert"] = false;
         }
 
         Object.assign(this, $$source);
@@ -370,6 +378,46 @@ export class Chunk {
 }
 
 /**
+ * ConvertStatus says whether a video can be converted to H.265 here, for
+ * the New Download window's Convert row. State is "ready" (Encoders are
+ * the H.265 encoders of the ffmpeg at Path, the graphics cards' first),
+ * "install" (ODM can download ffmpeg-enc) or "missing" (an ffmpeg with
+ * an H.265 encoder has to be installed).
+ */
+export class ConvertStatus {
+    "state": string;
+    "path": string;
+    "encoders": string[];
+
+    /** Creates a new ConvertStatus instance. */
+    constructor($$source: Partial<ConvertStatus> = {}) {
+        if (!("state" in $$source)) {
+            this["state"] = "";
+        }
+        if (!("path" in $$source)) {
+            this["path"] = "";
+        }
+        if (!("encoders" in $$source)) {
+            this["encoders"] = [];
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new ConvertStatus instance from a string or object.
+     */
+    static createFrom($$source: any = {}): ConvertStatus {
+        const $$createField2_0 = $$createType0;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("encoders" in $$parsedSource) {
+            $$parsedSource["encoders"] = $$createField2_0($$parsedSource["encoders"]);
+        }
+        return new ConvertStatus($$parsedSource as Partial<ConvertStatus>);
+    }
+}
+
+/**
  * CreateRequest is the form, sent by Start Download and Download Later.
  */
 export class CreateRequest {
@@ -400,6 +448,13 @@ export class CreateRequest {
      */
     "skip": number[];
     "priorities": { [_ in `${number}`]?: number };
+
+    /**
+     * Convert is the window's Convert row: "hevc" to convert the finished
+     * video to H.265 in MP4, "keep" to keep it as it comes, "" when the
+     * row was not shown (it is remembered only when it was).
+     */
+    "convert": string;
 
     /** Creates a new CreateRequest instance. */
     constructor($$source: Partial<CreateRequest> = {}) {
@@ -447,6 +502,9 @@ export class CreateRequest {
         }
         if (!("priorities" in $$source)) {
             this["priorities"] = {};
+        }
+        if (!("convert" in $$source)) {
+            this["convert"] = "";
         }
 
         Object.assign(this, $$source);
@@ -778,6 +836,18 @@ export class Item {
     "verifying": boolean;
 
     /**
+     * Convert and the rest: the conversion to H.265 (engine.Info).
+     */
+    "convert": boolean;
+    "converting": string;
+    "convertProgress": number;
+    "convertNote": string;
+    "convertError": string;
+    "convertedFrom": number;
+    "convertedTo": number;
+    "convertEncoder": string;
+
+    /**
      * A torrent: Seeding while it uploads after finishing, at UploadSpeed;
      * Uploaded in all; Peers and Seeds connected.
      */
@@ -861,6 +931,30 @@ export class Item {
         if (!("verifying" in $$source)) {
             this["verifying"] = false;
         }
+        if (!("convert" in $$source)) {
+            this["convert"] = false;
+        }
+        if (!("converting" in $$source)) {
+            this["converting"] = "";
+        }
+        if (!("convertProgress" in $$source)) {
+            this["convertProgress"] = 0;
+        }
+        if (!("convertNote" in $$source)) {
+            this["convertNote"] = "";
+        }
+        if (!("convertError" in $$source)) {
+            this["convertError"] = "";
+        }
+        if (!("convertedFrom" in $$source)) {
+            this["convertedFrom"] = 0;
+        }
+        if (!("convertedTo" in $$source)) {
+            this["convertedTo"] = 0;
+        }
+        if (!("convertEncoder" in $$source)) {
+            this["convertEncoder"] = "";
+        }
         if (!("torrent" in $$source)) {
             this["torrent"] = false;
         }
@@ -902,14 +996,14 @@ export class Item {
      * Creates a new Item instance from a string or object.
      */
     static createFrom($$source: any = {}): Item {
-        const $$createField26_0 = $$createType9;
-        const $$createField27_0 = $$createType10;
+        const $$createField34_0 = $$createType9;
+        const $$createField35_0 = $$createType10;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("conns" in $$parsedSource) {
-            $$parsedSource["conns"] = $$createField26_0($$parsedSource["conns"]);
+            $$parsedSource["conns"] = $$createField34_0($$parsedSource["conns"]);
         }
         if ("speeds" in $$parsedSource) {
-            $$parsedSource["speeds"] = $$createField27_0($$parsedSource["speeds"]);
+            $$parsedSource["speeds"] = $$createField35_0($$parsedSource["speeds"]);
         }
         return new Item($$parsedSource as Partial<Item>);
     }
@@ -1037,6 +1131,12 @@ export class OptionsForm {
      */
     "ffmpegPath": string;
     "ytdlpPath": string;
+
+    /**
+     * ConvertQuality is how a video converted to H.265 looks: "high",
+     * "balanced" or "small".
+     */
+    "convertQuality": string;
 
     /**
      * YtDlpCookies is how yt-dlp signs in to video sites: "extension" (the
@@ -1191,6 +1291,9 @@ export class OptionsForm {
         if (!("ytdlpPath" in $$source)) {
             this["ytdlpPath"] = "";
         }
+        if (!("convertQuality" in $$source)) {
+            this["convertQuality"] = "";
+        }
         if (!("ytdlpCookies" in $$source)) {
             this["ytdlpCookies"] = "";
         }
@@ -1287,17 +1390,17 @@ export class OptionsForm {
      */
     static createFrom($$source: any = {}): OptionsForm {
         const $$createField11_0 = $$createType12;
-        const $$createField27_0 = $$createType14;
-        const $$createField37_0 = $$createType16;
+        const $$createField28_0 = $$createType14;
+        const $$createField38_0 = $$createType16;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("categories" in $$parsedSource) {
             $$parsedSource["categories"] = $$createField11_0($$parsedSource["categories"]);
         }
         if ("hosts" in $$parsedSource) {
-            $$parsedSource["hosts"] = $$createField27_0($$parsedSource["hosts"]);
+            $$parsedSource["hosts"] = $$createField28_0($$parsedSource["hosts"]);
         }
         if ("logins" in $$parsedSource) {
-            $$parsedSource["logins"] = $$createField37_0($$parsedSource["logins"]);
+            $$parsedSource["logins"] = $$createField38_0($$parsedSource["logins"]);
         }
         return new OptionsForm($$parsedSource as Partial<OptionsForm>);
     }

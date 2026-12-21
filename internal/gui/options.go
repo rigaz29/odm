@@ -79,6 +79,9 @@ type OptionsForm struct {
 	// Programs
 	FFmpegPath string `json:"ffmpegPath"`
 	YtDlpPath  string `json:"ytdlpPath"`
+	// ConvertQuality is how a video converted to H.265 looks: "high",
+	// "balanced" or "small".
+	ConvertQuality string `json:"convertQuality"`
 	// YtDlpCookies is how yt-dlp signs in to video sites: "extension" (the
 	// default), "none", or a browser (ytdlp.CookieBrowsers).
 	YtDlpCookies string `json:"ytdlpCookies"`
@@ -137,7 +140,7 @@ func (s *Service) Options() OptionsForm {
 		StartDialog: !st.NoStartDialog, ProgressDialog: !st.NoProgressDialog, CompleteDialog: !st.NoCompleteDialog,
 		Notifications: !st.NoNotifications, Sounds: st.Sounds, DuplicateAgain: st.DuplicateAuto == engine.DuplicateAgain,
 		UserAgent:  st.UserAgent,
-		FFmpegPath: st.FFmpegPath, YtDlpPath: st.YtDlpPath, YtDlpCookies: st.YtDlpCookies, ToolUpdates: st.ToolUpdates == tools.ModeAuto,
+		FFmpegPath: st.FFmpegPath, YtDlpPath: st.YtDlpPath, ConvertQuality: convertQualityOf(st.ConvertQuality), YtDlpCookies: st.YtDlpCookies, ToolUpdates: st.ToolUpdates == tools.ModeAuto,
 		Connections: st.Connections, Concurrent: st.Concurrent,
 		LimitOn: st.EffectiveSpeedLimit() > 0, LimitKB: int(st.SpeedLimit / 1024),
 		CapOn: st.Limits.Enabled, CapMB: st.Limits.MB, CapHours: st.Limits.Hours, CapWarning: !st.Limits.NoWarning,
@@ -241,6 +244,10 @@ func (s *Service) SaveOptions(o OptionsForm) SaveResult {
 	}
 	next.UserAgent = strings.TrimSpace(o.UserAgent)
 	next.FFmpegPath = strings.TrimSpace(o.FFmpegPath)
+	next.ConvertQuality = convertQualityOf(o.ConvertQuality)
+	if next.ConvertQuality == ffmpeg.QualityBalanced {
+		next.ConvertQuality = "" // the default
+	}
 	next.YtDlpPath = strings.TrimSpace(o.YtDlpPath)
 	next.YtDlpCookies = o.YtDlpCookies // an unknown browser reads as none
 	next.ToolUpdates = toolMode(was.ToolUpdates, o.ToolUpdates)
@@ -570,6 +577,9 @@ type ToolStatus struct {
 func (s *Service) ToolStatus(tool, typed string) ToolStatus {
 	if tool == "odm-libtorrent" {
 		return libtorrentStatus()
+	}
+	if tool == tools.FFmpegEnc().Name {
+		return encoderStatus()
 	}
 	locate, version := ffmpeg.Locate, ffmpeg.Version
 	if tool == "yt-dlp" {

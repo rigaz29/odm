@@ -12,6 +12,7 @@ import {
   Appearance,
   type BrowserStatus,
   type CategoryOption,
+  type ConvertStatus,
   type CreateRequest,
   type CreateResult,
   type Detail,
@@ -64,6 +65,8 @@ export interface Api {
 
   // The New Download form (add.go).
   addDefaults(): Promise<AddDefaults>;
+  // convertStatus says whether a video can be converted to H.265 here.
+  convertStatus(): Promise<ConvertStatus>;
   prefill(token: string): Promise<AddPrefill>;
   dropPrefill(token: string): Promise<void>;
   probe(address: string, token: string): Promise<ProbeResult>;
@@ -202,6 +205,7 @@ const wailsApi: Api = {
   showInFolder: (id) => Service.ShowInFolder(id),
   copyText: (text) => Clipboard.SetText(text),
   addDefaults: () => Service.AddDefaults(),
+  convertStatus: () => Service.ConvertStatus(),
   prefill: (token) => Service.Prefill(token),
   dropPrefill: (token) => Service.DropPrefill(token),
   probe: (address, token) => Service.Probe(address, token),

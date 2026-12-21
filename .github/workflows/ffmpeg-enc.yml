@@ -5,8 +5,9 @@
 #
 #   git tag ffmpeg-enc-n8.1.4-1 && git push origin ffmpeg-enc-n8.1.4-1
 #
-# Run by hand (Actions → ffmpeg-enc → Run workflow), it builds and keeps
-# the zip as the run's artifact, with no release.
+# A push that changes the script or this workflow, on any branch, or a run
+# by hand (Actions → ffmpeg-enc → Run workflow), builds and keeps the zip
+# as the run's artifact, with no release.
 #
 # Every source is checked: FFmpeg against its signature, the others
 # against the SHA-256 written here (bump them with the versions). The
@@ -19,6 +20,9 @@ name: ffmpeg-enc
 on:
   push:
     tags: ["ffmpeg-enc-n*"]
+    branches: ["**"]
+    # Not looked at for a tag.
+    paths: ["scripts/ffmpeg-enc.sh", ".github/workflows/ffmpeg-enc.yml"]
   workflow_dispatch:
     inputs:
       ffmpeg:
@@ -59,7 +63,7 @@ jobs:
             tag="${GITHUB_REF_NAME#ffmpeg-enc-n}"   # 8.1.4-1
             ver="${tag%-*}"                          # 8.1.4
           else
-            ver="${{ inputs.ffmpeg }}"
+            ver="${{ inputs.ffmpeg || '8.1.4' }}"
           fi
           echo "FFMPEG_VERSION=$ver" >> "$GITHUB_ENV"
           mkdir dl src

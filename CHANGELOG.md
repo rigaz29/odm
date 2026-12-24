@@ -6,6 +6,8 @@ All notable changes to ODM are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-12-24
+
 ### Added
 
 - Play a video without downloading it: ▶ on the browser's download button,
@@ -1046,7 +1048,8 @@ All notable changes to ODM are documented here. The format is based on
   instance); no TCP port is opened unless `-serve` is given, and that
   listener requires a per-run token and rejects foreign origins.
 
-[Unreleased]: https://github.com/rigaz29/odm/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/rigaz29/odm/compare/v0.8.1...HEAD
+[0.8.1]: https://github.com/rigaz29/odm/releases/tag/v0.8.1
 [0.8.0]: https://github.com/rigaz29/odm/releases/tag/v0.8.0
 [0.7.2]: https://github.com/rigaz29/odm/releases/tag/v0.7.2
 [0.7.1]: https://github.com/rigaz29/odm/releases/tag/v0.7.1

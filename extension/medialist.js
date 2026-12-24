@@ -219,7 +219,69 @@
     return `${Math.round(s / 3600)} h ago`;
   }
 
-  const api = { fmtSize, orderMedia, mediaLabel, qualityLabel, menuEntries, anyLive, sitePage, siteName, siteTitle, shortError, ago };
+  // videoSource is the address a <video> plays by itself, as an item, or
+  // null when it plays none ODM can fetch (a blob: from a player that feeds
+  // it pieces, or nothing yet). v is { currentSrc, src, sources: [{ src,
+  // type }] }: the address picked, else the attribute, else the first
+  // <source>, as a player with preload="none" has picked none yet.
+  function videoSource(v) {
+    const sources = (v && v.sources) || [];
+    let url = (v && (v.currentSrc || v.src)) || "";
+    if (!url) {
+      const first = sources.find((s) => s.src && (!s.type || /^(video|audio)\/|mpegurl|dash/i.test(s.type)));
+      url = first ? first.src : "";
+    }
+    let u;
+    try {
+      u = new URL(url);
+    } catch {
+      return null;
+    }
+    if (u.protocol !== "http:" && u.protocol !== "https:") return null;
+    u.hash = "";
+    const src = sources.find((s) => s.src === url);
+    const mime = String((src && src.type) || "").split(";")[0].trim().toLowerCase();
+    const path = u.pathname.toLowerCase();
+    if (path.endsWith(".m3u8") || /mpegurl/.test(mime)) return { url: u.toString(), mime, size: 0, kind: "stream", format: "HLS" };
+    if (path.endsWith(".mpd") || mime === "application/dash+xml") return { url: u.toString(), mime, size: 0, kind: "stream", format: "DASH" };
+    return { url: u.toString(), mime: mime.startsWith("video/") || mime.startsWith("audio/") ? mime : "", size: 0, kind: "file" };
+  }
+
+  // videoItems shares the media out among a page's videos, each { own,
+  // area }: own is videoSource's item or null. What the page loaded
+  // (network) under a video's own address goes with that video, which it
+  // tells the size of. The rest (playlists, the pieces a player fetches)
+  // goes to the largest video that plays no address of its own, else to
+  // the largest video, together with the page's video for yt-dlp (site).
+  // Returns a list of items per video, in the same order.
+  function videoItems(videos, network, site) {
+    network = network || [];
+    const owned = new Set(videos.map((v) => v.own && v.own.url).filter(Boolean));
+    const rest = network.filter((n) => !owned.has(n.url));
+    const largest = (list) => list.reduce((best, v) => (best < 0 || v.area > videos[best].area ? videos.indexOf(v) : best), -1);
+    let main = largest(videos.filter((v) => !v.own));
+    if (main < 0) main = largest(videos);
+    return videos.map((v, i) => {
+      const out = [];
+      if (v.own) {
+        const seen = network.find((n) => n.url === v.own.url);
+        out.push(seen ? { ...v.own, ...seen, size: Math.max(seen.size || 0, v.own.size || 0) } : v.own);
+      }
+      if (i === main) {
+        if (site) out.unshift(site);
+        out.push(...rest);
+      }
+      return out;
+    });
+  }
+
+  // numberTitle names the nth of several videos of a page ("Title 2"), so
+  // their files do not all take the page's title. One video keeps it.
+  function numberTitle(title, n, count) {
+    return count > 1 && title ? `${title} ${n}` : title;
+  }
+
+  const api = { fmtSize, orderMedia, mediaLabel, qualityLabel, menuEntries, anyLive, sitePage, siteName, siteTitle, shortError, ago, videoSource, videoItems, numberTitle };
   // Always set: in a content script, a page element with id="module"
   // makes the global "module" look defined.
   root.odmMediaList = api;

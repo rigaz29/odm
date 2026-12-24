@@ -164,9 +164,10 @@ app, or headless with a JSON API.
 - A browser extension (Chrome, Edge, Firefox) hands downloads to ODM through
   native messaging, and opens them in a *New Download* window where you
   choose the folder and name, and for a stream the quality and audio track. ODM can register itself with each browser.
-- A **Download this video** button appears over a video player when the
-  extension sees the page load a video or audio file. It names the file
-  after the page title. Streams split into many segments (HLS/DASH) are
+- A **Download this video** button appears over each video of a page that
+  plays a file of its own, or once the extension sees the page load a video
+  or audio file. It names the file after the page title (numbered when the
+  page has several videos). Streams split into many segments (HLS/DASH) are
   downloaded segment by segment in the quality you pick (the best by
   default); separate video and
   audio tracks are joined with [ffmpeg](https://ffmpeg.org/) if it is

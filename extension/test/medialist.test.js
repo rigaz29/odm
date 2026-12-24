@@ -235,3 +235,49 @@ test("shortError keeps an error's gist", () => {
   assert.equal(ml.shortError("yt-dlp: [youtube] abc: Video unavailable"), "Video unavailable");
   assert.equal(ml.shortError("x".repeat(100)).length, 80);
 });
+
+test("videoSource takes the address a video plays, else its first <source>", () => {
+  assert.deepEqual(ml.videoSource({ currentSrc: "https://cdn.example/a.mp4#t=3", src: "", sources: [] }),
+    { url: "https://cdn.example/a.mp4", mime: "", size: 0, kind: "file" });
+  // preload="none": nothing picked yet.
+  assert.deepEqual(ml.videoSource({ currentSrc: "", src: "", sources: [
+    { src: "https://cdn.example/sub.vtt", type: "text/vtt" },
+    { src: "https://cdn.example/b_720p.mp4", type: "video/mp4" },
+  ] }), { url: "https://cdn.example/b_720p.mp4", mime: "video/mp4", size: 0, kind: "file" });
+  assert.equal(ml.videoSource({ currentSrc: "blob:https://site.example/1234", sources: [] }), null);
+  assert.equal(ml.videoSource({ currentSrc: "", src: "", sources: [] }), null);
+  assert.equal(ml.videoSource({ src: "data:video/mp4;base64,AAAA" }), null);
+  assert.deepEqual(ml.videoSource({ src: "https://cdn.example/live/index.m3u8" }),
+    { url: "https://cdn.example/live/index.m3u8", mime: "", size: 0, kind: "stream", format: "HLS" });
+  assert.equal(ml.videoSource({ sources: [{ src: "https://cdn.example/m.mpd", type: "application/dash+xml" }] }).format, "DASH");
+});
+
+test("videoItems gives each video its own address, the rest to the main player", () => {
+  const a = { url: "https://cdn.example/a.mp4", mime: "video/mp4", size: 0, kind: "file" };
+  const b = { url: "https://cdn.example/b.mp4", mime: "video/mp4", size: 0, kind: "file" };
+  // An album: every video plays its own file; the one played was seen.
+  const seenB = { url: b.url, mime: "video/mp4", size: 5000000, kind: "file", frameId: 0, at: 7 };
+  const got = ml.videoItems([{ own: a, area: 100 }, { own: b, area: 100 }], [seenB], null);
+  assert.deepEqual(got.map((l) => l.map((x) => [x.url, x.size])), [[[a.url, 0]], [[b.url, 5000000]]]);
+
+  // A player fed from a playlist (blob:) next to a preview that has its own
+  // file: the playlist goes to the player, though the preview is larger.
+  const hls = { url: "https://cdn.example/master.m3u8", kind: "stream", format: "HLS", size: 0, at: 1 };
+  const got2 = ml.videoItems([{ own: a, area: 900 }, { own: null, area: 400 }], [hls], null);
+  assert.deepEqual(got2.map((l) => l.map((x) => x.url)), [[a.url], [hls.url]]);
+
+  // YouTube: the page's video and nothing else, on the largest video.
+  const site = { kind: "site", url: "https://www.youtube.com/watch?v=aaaaaaaaaaa" };
+  const got3 = ml.videoItems([{ own: null, area: 10 }, { own: null, area: 50 }], [], site);
+  assert.deepEqual(got3.map((l) => l.length), [0, 1]);
+
+  // Nothing to offer: no button.
+  assert.deepEqual(ml.videoItems([{ own: null, area: 10 }], [], null), [[]]);
+  assert.deepEqual(ml.videoItems([], [hls], null), []);
+});
+
+test("numberTitle numbers the videos of a page with several", () => {
+  assert.equal(ml.numberTitle("Album", 2, 3), "Album 2");
+  assert.equal(ml.numberTitle("Album", 1, 1), "Album");
+  assert.equal(ml.numberTitle("", 2, 3), "");
+});

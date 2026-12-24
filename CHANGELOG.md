@@ -6,6 +6,20 @@ All notable changes to ODM are documented here. The format is based on
 
 ## [Unreleased]
 
+### Fixed
+
+- Browser extension: every video of a page gets its own "Download this
+  video" button. The button showed only on the largest video, and only
+  once the page had loaded a video file, so an album of players that load
+  nothing until played (`preload="none"`) showed none, or one for a video
+  that was not the one shown. Each button now offers the address its video
+  plays (or its first `<source>`), with the size once the page loads it;
+  playlists and a player's pieces go to the largest player that plays no
+  address of its own. ✕ hides one video's button. On a page with several
+  videos, a file takes the page title and its number ("Album 2"), so the
+  files do not all get the same name. Previews smaller than 200×120 still
+  get none.
+
 ## [0.8.0] - 2026-12-21
 
 ### Added

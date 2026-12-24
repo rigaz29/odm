@@ -96,9 +96,11 @@ the system tray first. Then:
   `application/x-bittorrent` type) goes to ODM as a torrent, whatever the
   list says, unless ODM's *Options → Torrents* downloads such addresses
   as files.
-- **Click "Download this video"** over a player. The button appears when the
-  page loads a video or audio file of at least 512 KB; with several, it
-  lists them. An HLS/DASH stream is listed with each quality its playlist
+- **Click "Download this video"** over a player. Every video at least
+  200×120 gets one: it offers the file the video plays (or its first
+  `<source>`, for a player that loads nothing until played), and what the
+  page loaded of at least 512 KB goes to the largest player without a file
+  of its own; with several, it lists them. ✕ hides one video's button. An HLS/DASH stream is listed with each quality its playlist
   offers: resolution, bitrate, codecs and the expected size. ODM reads the
   playlist when the menu opens (starting first if it is not running), with
   the site's cookies. A playlist the player loaded that is only one of those

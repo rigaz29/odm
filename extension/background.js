@@ -381,20 +381,23 @@ function mediaInfo(item, referrer) {
 
 // grab sends one detected media item to ODM. The referrer is the page (or
 // frame) it was found on; streams get the page title as their name, and
-// the quality picked in a menu, if any.
-async function grab(item, referrer, title) {
+// the quality picked in a menu, if any. play asks ODM to play it in its
+// player window instead of downloading it.
+async function grab(item, referrer, title, play) {
+  const type = play ? "play" : "download";
   if (item.kind === "site") {
     // yt-dlp reads the page itself: no Cookie header or user agent go with
     // it, only the page's cookies for ODM's Options to use or drop. The
     // item's title is yt-dlp's or the page's without the site's name; with
     // none, ODM asks yt-dlp (the tab's title can be just the site's).
     return askOdm({
-      type: "download", kind: "site", url: item.url, title: item.title || "",
+      type, kind: "site", url: item.url, title: item.title || "",
       format: item.format || "", ext: item.ext || "", estimate: item.estimate || 0,
       siteCookies: await siteCookies(item.url),
     });
   }
   return handOff({
+    type,
     // A broadcast's own title, without the site's name the tab's has.
     url: item.url, referrer, title: item.title || title,
     mime: item.mime || "", size: item.size || 0,
@@ -616,8 +619,8 @@ if (typeof chrome !== "undefined" && chrome.runtime && chrome.runtime.id) {
       tabMedia(tab.id).then((list) => sendResponse(list.filter((x) => x.frameId === sender.frameId)));
       return true; // async response
     }
-    if (msg.type === "odm-grab" && msg.item) {
-      grab(msg.item, sender.url || tab.url || "", tab.title || "").then(sendResponse);
+    if ((msg.type === "odm-grab" || msg.type === "odm-play") && msg.item) {
+      grab(msg.item, sender.url || tab.url || "", tab.title || "", msg.type === "odm-play").then(sendResponse);
       return true;
     }
     if (msg.type === "odm-media-info" && msg.item) {

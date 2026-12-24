@@ -8,6 +8,21 @@ All notable changes to ODM are documented here. The format is based on
 
 ### Added
 
+- Play a video without downloading it: ▶ on the browser's download button,
+  or Play in the New Download window, opens it in ODM's new player window.
+  A proxy on 127.0.0.1 fetches it with the browser's referrer, cookies
+  (for the video's own host only) and user agent, passing ranges on for
+  seeking and rewriting HLS playlists and DASH manifests so their pieces
+  come through it too; it keeps off the local network as stream downloads
+  do. The window plays video files and HLS (hls.js), and Open in… hands the
+  video to mpv, VLC, MPC-HC, PotPlayer, IINA or Celluloid when installed,
+  for DASH and what the window cannot decode. A video page plays in the
+  best single file yt-dlp finds, and mpv is given the page itself for its
+  best quality. Download in the window opens New Download for the video,
+  and its pin keeps it above other windows or not. `POST /api/downloads`
+  takes `"play": true`. Nothing is written to disk. The Fyne and headless
+  builds have no player window.
+
 - Browser extension: the download button over videos can be moved and
   turned off. Drag it by ⠿ anywhere over the video; the place is kept for
   the site, for every video there, and double-clicking ⠿ puts it back in

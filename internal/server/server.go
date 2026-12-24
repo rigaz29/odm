@@ -34,6 +34,9 @@ type Server struct {
 	// browser handed over, instead of adding it directly. It reports whether
 	// it took the request.
 	OnPrompt func(engine.AddOptions) bool
+	// OnPlay, when set, plays a video without downloading it (a request
+	// with "play"); it reports whether it took it.
+	OnPlay func(engine.AddOptions) bool
 	// OnBrowser, when set, is told the browser named in a request the
 	// native host relayed (ipc.BrowserHeader).
 	OnBrowser func(browser string)
@@ -179,6 +182,9 @@ type addRequest struct {
 	// Prompt marks a request a person started in the browser: the desktop
 	// UI may confirm it in the New Download window (202) rather than add it.
 	Prompt bool `json:"prompt"`
+	// Play asks for the video to be played without downloading it, in the
+	// desktop UI's player window (Server.OnPlay).
+	Play bool `json:"play"`
 	// Stream ("hls" or "dash") makes URL a playlist to download segment
 	// by segment instead of a file; "http-live" makes it a live stream
 	// sent as one endless response, recorded until stopped.
@@ -287,6 +293,17 @@ func (s *Server) handleAdd(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		opts.Torrent = &engine.TorrentJob{}
+	}
+	if req.Play {
+		switch {
+		case opts.Torrent != nil:
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "a torrent cannot be played without downloading it"})
+		case s.OnPlay == nil || !s.OnPlay(opts):
+			writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "this ODM has no player window"})
+		default:
+			writeJSON(w, http.StatusAccepted, map[string]bool{"playing": true})
+		}
+		return
 	}
 	// The browser's own request for this file was answered. A server that
 	// refuses ODM the same address (a file host's free link works once, and

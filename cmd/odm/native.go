@@ -56,7 +56,7 @@ func runNativeHost(configDir string) {
 			// Asked for every browser download, wanted or not, so it must
 			// not start ODM.
 			return relayConfig(client)
-		case "", "download":
+		case "", "download", "play":
 			return relayStarting(func() native.Reply { return relayDownload(client, m) }, start)
 		case "streams":
 			return relayStarting(func() native.Reply { return relayStreams(slow, m) }, start)
@@ -187,6 +187,10 @@ func relayDownload(client *http.Client, m native.Message) native.Reply {
 	if len(m.SiteCookies) > 0 {
 		payload["site_cookies"] = m.SiteCookies
 	}
+	if m.Type == "play" {
+		// Watched without downloading it, in ODM's player window.
+		payload["play"] = true
+	}
 	if m.Held {
 		// The browser goes on with its own download if ODM cannot fetch it.
 		payload["check"] = true
@@ -234,13 +238,17 @@ func relayDownload(client *http.Client, m native.Message) native.Reply {
 	_ = json.NewDecoder(resp.Body).Decode(&info)
 	switch resp.StatusCode {
 	case http.StatusAccepted:
+		if m.Type == "play" {
+			return native.Reply{OK: true, Message: "playing in ODM"}
+		}
 		return native.Reply{OK: true, Message: "opened in ODM"}
 	case http.StatusCreated:
 		return native.Reply{OK: true, ID: info.ID, Message: "queued"}
 	case http.StatusOK:
 		return native.Reply{OK: true, ID: info.ID, Message: "already in the list"}
-	case http.StatusConflict:
+	case http.StatusConflict, http.StatusServiceUnavailable, http.StatusBadRequest:
 		// ODM cannot fetch what the browser holds: the browser keeps it.
+		// Or it cannot play it (no player window, a torrent).
 		if info.Error != "" {
 			return native.Reply{Error: info.Error}
 		}

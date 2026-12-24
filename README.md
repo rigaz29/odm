@@ -168,7 +168,19 @@ app, or headless with a JSON API.
   plays a file of its own, or once the extension sees the page load a video
   or audio file. It names the file after the page title (numbered when the
   page has several videos). It can be dragged elsewhere over the video, and
-  turned off everywhere or for one site in the extension's popup. Streams split into many segments (HLS/DASH) are
+  turned off everywhere or for one site in the extension's popup.
+- **Play without downloading**: ▶ on that button, or *Play* in *New
+  Download*, opens the video in ODM's player window. ODM fetches it as the
+  browser would (its referrer, cookies and user agent) through a proxy on
+  127.0.0.1, so a host that refuses other players still plays, and seeking
+  works where the server allows ranges. The window plays video files and HLS
+  streams; *Open in…* hands the video to mpv, VLC, MPC-HC, PotPlayer, IINA
+  or Celluloid when one is installed, for DASH and for formats the window
+  cannot decode (MKV, AVI, H.265 without Windows' extension). A video page
+  (YouTube…) plays in the best single file yt-dlp finds, often 720p at most;
+  mpv reads the page itself, in its best quality. *Download* in the window
+  opens *New Download* for it. Nothing is saved to disk.
+- Streams split into many segments (HLS/DASH) are
   downloaded segment by segment in the quality you pick (the best by
   default); separate video and
   audio tracks are joined with [ffmpeg](https://ffmpeg.org/) if it is
@@ -405,7 +417,7 @@ Scheduler and most Options are desktop only.
 | Method | Path | Purpose |
 | ------ | ---- | ------- |
 | GET / PUT | `/api/settings` | Read or update settings (applied immediately) |
-| GET / POST | `/api/downloads` | List downloads, or add `{"url","dir","connections","headers","speed_limit"}`; a magnet link is a torrent, and `"torrent": true` makes a `.torrent` address one; `"convert": "hevc"` converts the finished video to H.265 in MP4 |
+| GET / POST | `/api/downloads` | List downloads, or add `{"url","dir","connections","headers","speed_limit"}`; a magnet link is a torrent, and `"torrent": true` makes a `.torrent` address one; `"convert": "hevc"` converts the finished video to H.265 in MP4; `"play": true` plays it in the player window instead of downloading it (202, 503 without one) |
 | POST | `/api/torrents` | Add a `.torrent` file sent as `multipart/form-data` in the field `torrent`, with `dir`, `file_name`, `category`, `queue`, `description` and `start` (`false` adds it stopped) |
 | GET / DELETE | `/api/downloads/{id}` | One download; `DELETE ?file=true` also deletes the file |
 | GET / POST | `/api/downloads/{id}/files` | A torrent's files (`index`, `path`, `size`, `done`, `priority`), or change them: `{"priorities": {"<index>": 0}}` leaves one out, 1 is low, 4 normal, 7 high |
@@ -494,6 +506,9 @@ extension/          MV3 browser extension source and native-host manifests
 `odm-libtorrent`, downloaded by ODM for torrents, is built with
 libtorrent (BSD-3-Clause), Boost (BSL-1.0), OpenSSL (Apache-2.0) and
 nlohmann/json (MIT); its archive carries their licences.
+
+The player window bundles [hls.js](https://github.com/video-dev/hls.js)
+(Apache-2.0) for HLS streams.
 
 `ffmpeg-enc`, downloaded by ODM to convert videos, is FFmpeg with x265 and
 so GPL 2 or later; it is a separate program ODM runs, and its release

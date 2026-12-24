@@ -1,8 +1,8 @@
 // Every ODM window loads this page; ?view= says which one it is: the main
 // window (none), New Download (add), a download's progress (progress), the
 // download complete window (complete), the Options (options), the
-// Scheduler (scheduler), a scheduler notice (notice) or the Setup window
-// (setup). See internal/gui/windows.go.
+// Scheduler (scheduler), a scheduler notice (notice), the Setup window
+// (setup) or a player window (player). See internal/gui/windows.go.
 
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
@@ -13,6 +13,7 @@ import { AddWindow } from "./views/AddWindow";
 import { CompleteWindow } from "./views/CompleteWindow";
 import { NoticeWindow } from "./views/NoticeWindow";
 import { OptionsWindow } from "./views/OptionsWindow";
+import { PlayerWindow } from "./views/PlayerWindow";
 import { ProgressWindow } from "./views/ProgressWindow";
 import { SchedulerWindow } from "./views/SchedulerWindow";
 import { SetupWindow } from "./views/SetupWindow";
@@ -37,6 +38,8 @@ function Window() {
       return <NoticeWindow q={q} />;
     case "setup":
       return <SetupWindow />;
+    case "player":
+      return <PlayerWindow token={q.get("token") ?? ""} />;
   }
   return <App />;
 }

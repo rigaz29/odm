@@ -328,6 +328,8 @@ func (w *stubWindows) openOptions(tab string)               { w.note("options " 
 func (w *stubWindows) openScheduler(newQueue bool)          { w.note("scheduler") }
 func (w *stubWindows) openNotice(q url.Values)              { w.note("notice " + q.Encode()) }
 func (w *stubWindows) openSetup()                           { w.note("setup") }
+func (w *stubWindows) openPlayer(token string)              { w.note("play " + token) }
+func (w *stubWindows) playerOnTop(token string, on bool)    { w.note("ontop " + token) }
 func (w *stubWindows) pickOpen(name, pattern string) string { return w.open }
 func (w *stubWindows) pickSave(name string) string          { return w.save }
 func (w *stubWindows) pickFolder(current string) string     { return current + `\picked` }

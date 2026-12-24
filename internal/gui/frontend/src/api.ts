@@ -13,6 +13,7 @@ import {
   type BrowserStatus,
   type CategoryOption,
   type ConvertStatus,
+  type PlayInfo,
   type CreateRequest,
   type CreateResult,
   type Detail,
@@ -67,6 +68,14 @@ export interface Api {
   addDefaults(): Promise<AddDefaults>;
   // convertStatus says whether a video can be converted to H.265 here.
   convertStatus(): Promise<ConvertStatus>;
+
+  // The player window (play.go): a video watched without downloading it.
+  // play opens the New Download form's address in one.
+  play(req: CreateRequest): Promise<void>;
+  playInfo(token: string): Promise<PlayInfo>;
+  playExternal(token: string, player: string): Promise<void>;
+  playDownload(token: string): Promise<void>;
+  playOnTop(token: string, on: boolean): Promise<void>;
   prefill(token: string): Promise<AddPrefill>;
   dropPrefill(token: string): Promise<void>;
   probe(address: string, token: string): Promise<ProbeResult>;
@@ -206,6 +215,11 @@ const wailsApi: Api = {
   copyText: (text) => Clipboard.SetText(text),
   addDefaults: () => Service.AddDefaults(),
   convertStatus: () => Service.ConvertStatus(),
+  play: (req) => Service.Play(req),
+  playInfo: (token) => Service.PlayInfo(token),
+  playExternal: (token, player) => Service.PlayExternal(token, player),
+  playDownload: (token) => Service.PlayDownload(token),
+  playOnTop: (token, on) => Service.PlayOnTop(token, on),
   prefill: (token) => Service.Prefill(token),
   dropPrefill: (token) => Service.DropPrefill(token),
   probe: (address, token) => Service.Probe(address, token),

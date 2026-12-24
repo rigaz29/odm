@@ -639,5 +639,19 @@
   "For a download whose Convert is MP4 · H.265 in the New Download window. ODM converts on the graphics card when it can (NVIDIA, AMD, Intel), else with x265 on the processor, and keeps the original if the result is not smaller.": "Untuk unduhan yang Konversi-nya MP4 · H.265 di jendela Unduhan Baru. ODM mengonversi dengan kartu grafis bila bisa (NVIDIA, AMD, Intel), kalau tidak dengan x265 di prosesor, dan mempertahankan berkas asli bila hasilnya tidak lebih kecil.",
   "Converting needs ffmpeg-enc": "Konversi butuh ffmpeg-enc",
   "ODM converts videos to H.265 with ffmpeg-enc, an ffmpeg with encoders (about 8 MB) from ODM's releases, checked against its checksum. Download it now? The videos waiting for it convert once it is in; without it they are kept as they came.": "ODM mengonversi video ke H.265 dengan ffmpeg-enc, ffmpeg yang punya encoder (sekitar 8 MB) dari rilis ODM, dicek dengan checksum-nya. Unduh sekarang? Video yang menunggunya dikonversi begitu terpasang; tanpanya, video disimpan apa adanya.",
-  "Converts videos to H.265 when asked to.": "Mengonversi video ke H.265 bila diminta."
+  "Converts videos to H.265 when asked to.": "Mengonversi video ke H.265 bila diminta.",
+  "ODM Player": "Pemutar ODM",
+  "This stream does not play here.": "Stream ini tidak bisa diputar di sini.",
+  "The stream stopped: %s": "Stream berhenti: %s",
+  "A DASH stream plays in a player on your computer.": "Stream DASH diputar di pemutar yang ada di komputer.",
+  "Reading the video…": "Membaca video…",
+  "Open in %s": "Buka di %s",
+  "Install mpv or VLC to play it, or download it.": "Pasang mpv atau VLC untuk memutarnya, atau unduh saja.",
+  "This video's format does not play here.": "Format video ini tidak bisa diputar di sini.",
+  "The video could not be loaded. The link may have expired: play it again from the browser.": "Video tidak bisa dimuat. Tautannya mungkin sudah kedaluwarsa: putar lagi dari browser.",
+  "Open in…": "Buka di…",
+  "Stop keeping on top": "Jangan selalu di atas",
+  "Keep on top": "Selalu di atas",
+  "Watch it without downloading it": "Tonton tanpa mengunduhnya",
+  "Play": "Putar"
 }

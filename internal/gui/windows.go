@@ -56,6 +56,19 @@ func (w *appWindows) openAdd(token string) {
 	w.open("add-"+token, "New Download", "add", url.Values{"token": {token}}, 640, 600, true)
 }
 
+// openPlayer shows a player window. It opens above the other windows, as
+// the New Download window does, since the browser keeps the focus; the
+// window's pin lets it go behind them (playerOnTop).
+func (w *appWindows) openPlayer(token string) {
+	w.open("play-"+token, "ODM Player", "player", url.Values{"token": {token}}, 960, 600, true)
+}
+
+func (w *appWindows) playerOnTop(token string, on bool) {
+	if win, ok := w.app.Window.GetByName("play-" + token); ok {
+		win.SetAlwaysOnTop(on)
+	}
+}
+
 func (w *appWindows) openProgress(id string, torrent bool) {
 	height := 620
 	if torrent {

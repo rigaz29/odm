@@ -16,10 +16,14 @@ const Available = false
 // Torrents reports whether this UI has the windows for torrents.
 const Torrents = false
 
+// Player reports whether this UI has the player window.
+const Player = false
+
 // Options mirrors the desktop build's Run options.
 type Options struct {
 	Show     <-chan struct{}
 	Prompt   <-chan engine.AddOptions
+	Play     <-chan engine.AddOptions
 	Hidden   bool
 	Tools    *tools.Keeper
 	FirstRun bool

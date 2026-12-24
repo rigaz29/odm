@@ -6,6 +6,7 @@
 // other file; ?view=add&token=demo opens it prefilled as the browser would.
 
 import type { Api, SetupProgress } from "./api";
+import { Player } from "./bindings/odm/internal/play/models";
 import {
   About,
   AddDefaults,
@@ -17,6 +18,7 @@ import {
   Chunk,
   ConvertStatus,
   CreateResult,
+  PlayInfo,
   Detail,
   ExtensionStep,
   GrabProgress,
@@ -321,6 +323,19 @@ export function mockApi(): Api {
 
     addDefaults: async () => new AddDefaults({ folder: String.raw`C:\Users\me\Downloads`, connections: 8, categories, queues, queue: "Main", convert: false }),
     convertStatus: async () => new ConvertStatus({ state: "install" }),
+    play: async () => {},
+    // ?view=player&token=file|hls|dash|bad, with ?src= for a real video.
+    playInfo: async (token) => {
+      await new Promise((r) => setTimeout(r, 300));
+      const players = [new Player({ id: "mpv", name: "mpv" }), new Player({ id: "vlc", name: "VLC" })];
+      if (token === "bad") return new PlayInfo({ title: "Pertunjukan", page: "https://www.youtube.com/watch?v=x", players, error: "this page has no format a player can read at one address; open it in mpv, or download it" });
+      const src = new URLSearchParams(location.search).get("src") ?? "";
+      const kind = token === "hls" || token === "dash" ? token : "file";
+      return new PlayInfo({ title: "Album liburan 2", src, kind, players });
+    },
+    playExternal: async () => {},
+    playDownload: async () => {},
+    playOnTop: async () => {},
     prefill: async (token) =>
       new AddPrefill(
         token === "demo"

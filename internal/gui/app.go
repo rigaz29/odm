@@ -36,6 +36,9 @@ type Options struct {
 	// Prompt receives downloads handed over by the browser, each shown in
 	// a New Download window.
 	Prompt <-chan engine.AddOptions
+	// Play receives videos to play without downloading them, each in a
+	// player window.
+	Play <-chan engine.AddOptions
 	// Hidden starts ODM in the tray, the main window out of sight (at
 	// login, or for a download from the browser).
 	Hidden bool
@@ -180,6 +183,13 @@ func Run(ctx context.Context, mgr *engine.Manager, opts Options) error {
 		go func() {
 			for o := range opts.Prompt {
 				windows.openAdd(svc.keepPrefill(o))
+			}
+		}()
+	}
+	if opts.Play != nil {
+		go func() {
+			for o := range opts.Play {
+				svc.openPlay(o)
 			}
 		}()
 	}

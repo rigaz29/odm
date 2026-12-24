@@ -319,3 +319,32 @@ func TestTagBrowser(t *testing.T) {
 		t.Fatalf("ping: %+v, header %q", r, seen)
 	}
 }
+
+// Play is a download message that asks ODM to play the video instead.
+func TestRelayPlay(t *testing.T) {
+	answer := func(code int, body string) (map[string]any, native.Reply) {
+		var got map[string]any
+		client := &http.Client{Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+			if err := json.NewDecoder(r.Body).Decode(&got); err != nil {
+				t.Fatal(err)
+			}
+			return &http.Response{StatusCode: code, Body: io.NopCloser(strings.NewReader(body))}, nil
+		})}
+		return got, relayDownload(client, native.Message{Type: "play", Kind: "stream", URL: "https://cdn.example/master.m3u8",
+			Referrer: "https://site.example/a", Title: "Ep 1"})
+	}
+	got, reply := answer(http.StatusAccepted, `{"playing":true}`)
+	if got["play"] != true || got["stream"] != "hls" || !reply.OK || reply.Message != "playing in ODM" {
+		t.Fatalf("posted %+v, reply %+v", got, reply)
+	}
+	if h, _ := got["headers"].(map[string]any); h["Referer"] != "https://site.example/a" {
+		t.Fatalf("headers %+v", got["headers"])
+	}
+	if _, reply := answer(http.StatusServiceUnavailable, `{"error":"this ODM has no player window"}`); reply.OK || reply.Error != "this ODM has no player window" {
+		t.Fatalf("no player: %+v", reply)
+	}
+	got, _ = relayed(t, native.Message{Type: "download", URL: "https://h.example/f.zip"})
+	if _, ok := got["play"]; ok {
+		t.Fatalf("a download asked to play: %+v", got)
+	}
+}

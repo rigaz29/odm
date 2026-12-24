@@ -11,7 +11,7 @@
   const MIN_H = 120;
   let items = [];
   // medialist.js runs first in the same content-script world.
-  const { fmtSize, menuEntries, anyLive, sitePage, siteName, siteTitle, videoSource, videoItems, numberTitle, siteKey, buttonOn, buttonSpot, spotOf } = self.odmMediaList;
+  const { fmtSize, menuEntries, anyLive, orderMedia, sitePage, siteName, siteTitle, videoSource, videoItems, numberTitle, siteKey, buttonOn, buttonSpot, spotOf } = self.odmMediaList;
   // ODM's replies about the streams and site pages (their qualities), by
   // URL; asked once each, again when the reply was a failure that may pass.
   const infos = new Map();
@@ -54,6 +54,7 @@
         button:hover { background:#388bfd; }
         .x { background:#30363d; padding:4px 7px; }
         .grip { background:#30363d; padding:4px 6px; cursor:grab; touch-action:none; }
+        .play { padding:4px 8px; }
         .grip.dragging { cursor:grabbing; background:#484f58; }
         .menu, .status { font:13px/1.4 system-ui,sans-serif; }
         .menu { margin-top:4px; background:#161b22; color:#e6edf3; border-radius:4px;
@@ -66,7 +67,7 @@
         .menu .sub { padding-left:20px; }
         .status { margin-top:4px; background:#161b22; color:#e6edf3; padding:4px 10px; border-radius:4px; }
       </style>
-      <div class="bar"><button class="grip" title="Drag to move · double-click to put back">⠿</button><button class="dl"></button><button class="x" title="Hide">✕</button></div>
+      <div class="bar"><button class="grip" title="Drag to move · double-click to put back">⠿</button><button class="play" title="Play in ODM without downloading">▶</button><button class="dl"></button><button class="x" title="Hide">✕</button></div>
       <div class="menu" hidden></div>
       <div class="status" hidden></div>`;
     const b = {
@@ -74,6 +75,7 @@
       items: [],
       dl: root.querySelector(".dl"),
       grip: root.querySelector(".grip"),
+      play: root.querySelector(".play"),
       x: root.querySelector(".x"),
       menu: root.querySelector(".menu"),
       status: root.querySelector(".status"),
@@ -85,6 +87,13 @@
       buttons.delete(video);
     });
     movable(b, video);
+    b.play.addEventListener("click", (e) => {
+      e.stopPropagation();
+      // The first the menu lists: the site's video, the playlist with
+      // every quality, else the largest file.
+      const first = orderMedia(b.items)[0];
+      if (first) send(b, first, true);
+    });
     b.dl.addEventListener("click", (e) => {
       e.stopPropagation();
       // A stream or a site's video opens the menu too, to pick its quality.
@@ -204,15 +213,16 @@
     setTimeout(() => (b.status.hidden = true), 3000);
   }
 
-  function send(b, item) {
+  function send(b, item, play) {
     // A live stream the player of a site's page reads: yt-dlp can find its
     // new address on the page when this one expires.
     const s = item.kind === "live" && !item.sitePage ? siteItem() : null;
     if (s) item = { ...item, sitePage: s.url };
     if (b.title && !item.title && item.kind !== "site") item = { ...item, title: b.title };
-    chrome.runtime.sendMessage({ type: "odm-grab", item }, (reply) => {
+    chrome.runtime.sendMessage({ type: play ? "odm-play" : "odm-grab", item }, (reply) => {
       if (chrome.runtime.lastError || !reply) flash(b, "ODM is not reachable");
       else if (!reply.ok) flash(b, `ODM: ${reply.error}`);
+      else if (play) flash(b, "Playing in ODM");
       else flash(b, reply.message === "already in the list" ? "Already in ODM" : "Sent to ODM");
     });
   }

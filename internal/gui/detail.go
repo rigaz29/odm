@@ -30,6 +30,10 @@ type windowOpener interface {
 	openNotice(q url.Values)
 	// openSetup opens the Setup window: yt-dlp, ffmpeg, the extension.
 	openSetup()
+	// openPlayer opens a player window for the video kept under token
+	// (play.go); playerOnTop keeps it above the other windows or not.
+	openPlayer(token string)
+	playerOnTop(token string, on bool)
 	pickFolder(current string) string
 	pickFile(current string) string
 	pickOpen(filterName, pattern string) string

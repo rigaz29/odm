@@ -38,6 +38,10 @@ const Available = true
 // UI has none.
 const Torrents = false
 
+// Player reports whether this UI has the player window. This one has
+// none: a video is downloaded to be watched.
+const Player = false
+
 // Options tunes how the desktop UI starts.
 type Options struct {
 	// Show receives a value whenever another ODM launch asks this one to
@@ -46,6 +50,8 @@ type Options struct {
 	// Prompt receives downloads handed over by the browser, each opened in
 	// a New Download window for the person to confirm.
 	Prompt <-chan engine.AddOptions
+	// Play is unused: this UI has no player window (Player).
+	Play <-chan engine.AddOptions
 	// Hidden starts in the system tray (login autostart) when a tray exists.
 	Hidden bool
 	// Tools keeps yt-dlp and ffmpeg; the window asks the person whether

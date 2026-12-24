@@ -331,3 +331,34 @@ func TestCookieArgs(t *testing.T) {
 		t.Errorf("file: %q", a)
 	}
 }
+
+func TestPlayable(t *testing.T) {
+	h := map[string]string{"User-Agent": "yt"}
+	v := &Video{Formats: []Format{
+		{ID: "140", Protocol: "https", VCodec: "none", ACodec: "mp4a.40.2", URL: "https://g/a"},
+		{ID: "137", Protocol: "https", VCodec: "avc1.640028", ACodec: "none", Height: 1080, URL: "https://g/v"},
+		{ID: "hevc", Protocol: "https", VCodec: "hvc1.1.6", ACodec: "mp4a.40.2", Height: 1080, URL: "https://g/hevc"},
+		{ID: "18", Protocol: "https", VCodec: "avc1.42001E", ACodec: "mp4a.40.2", Height: 360, URL: "https://g/18", Headers: h},
+		{ID: "22", Protocol: "https", VCodec: "avc1.64001F", ACodec: "mp4a.40.2", Height: 720, URL: "https://g/22", Headers: h},
+		{ID: "drm", Protocol: "https", VCodec: "avc1", ACodec: "mp4a", Height: 2160, URL: "https://g/drm", DRM: true},
+		{ID: "96", Protocol: "m3u8_native", VCodec: "avc1.640028", ACodec: "mp4a.40.2", Height: 1080, URL: "https://g/96.m3u8", ManifestURL: "https://g/master.m3u8"},
+	}}
+	addr, headers, hls, ok := v.Playable()
+	if !ok || addr != "https://g/22" || hls || headers["User-Agent"] != "yt" {
+		t.Errorf("file: %q %v %v %v", addr, headers, hls, ok)
+	}
+	// No single file: the HLS playlist listing every quality.
+	v.Formats = v.Formats[5:]
+	if addr, _, hls, ok := v.Playable(); !ok || addr != "https://g/master.m3u8" || !hls {
+		t.Errorf("hls: %q %v %v", addr, hls, ok)
+	}
+	// Only separate video and audio: nothing one address plays.
+	v.Formats = []Format{{Protocol: "https", VCodec: "avc1", ACodec: "none", URL: "https://g/v"}, {Protocol: "https", VCodec: "none", ACodec: "opus", URL: "https://g/a"}}
+	if _, _, _, ok := v.Playable(); ok {
+		t.Error("separate tracks taken")
+	}
+	live := &Video{Live: true, Formats: []Format{{Protocol: "m3u8_native", URL: "https://g/live/720.m3u8", ManifestURL: "https://g/live/master.m3u8", Height: 720}}}
+	if addr, _, hls, ok := live.Playable(); !ok || addr != "https://g/live/master.m3u8" || !hls {
+		t.Errorf("live: %q %v %v", addr, hls, ok)
+	}
+}

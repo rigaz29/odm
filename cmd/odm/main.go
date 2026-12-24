@@ -319,7 +319,20 @@ func main() {
 				return false
 			}
 		}
-		if err := ui.Run(ctx, mgr, ui.Options{Show: showUI, Prompt: promptUI, Hidden: *hidden, Tools: keeper, FirstRun: firstRun}); err != nil {
+		// Videos played without downloading them, in the player window.
+		var playUI chan engine.AddOptions
+		if ui.Player {
+			playUI = make(chan engine.AddOptions, 16)
+			srv.OnPlay = func(o engine.AddOptions) bool {
+				select {
+				case playUI <- o:
+					return true
+				default:
+					return false
+				}
+			}
+		}
+		if err := ui.Run(ctx, mgr, ui.Options{Show: showUI, Prompt: promptUI, Play: playUI, Hidden: *hidden, Tools: keeper, FirstRun: firstRun}); err != nil {
 			log.Println("ui:", err)
 		}
 		stopServers()

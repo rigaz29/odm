@@ -303,11 +303,53 @@ export function PickFolder(current: string): $CancellablePromise<string> {
 }
 
 /**
+ * Play opens the New Download window's address in the player window
+ * instead of downloading it: what the window checked of it (a playlist,
+ * a video page), with the browser's headers for it.
+ */
+export function Play(r: $models.CreateRequest): $CancellablePromise<void> {
+    return $Call.ByID(547581982, r);
+}
+
+/**
+ * PlayDownload opens the New Download window for the window's video.
+ */
+export function PlayDownload(token: string): $CancellablePromise<void> {
+    return $Call.ByID(2465088774, token);
+}
+
+/**
+ * PlayExternal opens the window's video in the player id, one of
+ * PlayInfo's Players. mpv is given a video page itself, which it reads
+ * with yt-dlp in its best quality.
+ */
+export function PlayExternal(token: string, id: string): $CancellablePromise<void> {
+    return $Call.ByID(2175594189, token, id);
+}
+
+/**
+ * PlayInfo is the player window's video, read on the first call (a video
+ * page through yt-dlp, which can take a while).
+ */
+export function PlayInfo(token: string): $CancellablePromise<$models.PlayInfo> {
+    return $Call.ByID(257283710, token).then(($result: any) => {
+        return $$createType14($result);
+    });
+}
+
+/**
+ * PlayOnTop keeps the player window above the others, or not.
+ */
+export function PlayOnTop(token: string, on: boolean): $CancellablePromise<void> {
+    return $Call.ByID(444589974, token, on);
+}
+
+/**
  * Prefill returns the browser's hand-off for the window token opened.
  */
 export function Prefill(token: string): $CancellablePromise<$models.AddPrefill> {
     return $Call.ByID(1597545184, token).then(($result: any) => {
-        return $$createType14($result);
+        return $$createType15($result);
     });
 }
 
@@ -319,7 +361,7 @@ export function Prefill(token: string): $CancellablePromise<$models.AddPrefill> 
  */
 export function Probe(address: string, token: string): $CancellablePromise<$models.ProbeResult> {
     return $Call.ByID(3587570774, address, token).then(($result: any) => {
-        return $$createType15($result);
+        return $$createType16($result);
     });
 }
 
@@ -384,7 +426,7 @@ export function RunFinish(action: string): $CancellablePromise<void> {
  */
 export function SaveOptions(o: $models.OptionsForm): $CancellablePromise<$models.SaveResult> {
     return $Call.ByID(2725850569, o).then(($result: any) => {
-        return $$createType16($result);
+        return $$createType17($result);
     });
 }
 
@@ -395,7 +437,7 @@ export function SaveOptions(o: $models.OptionsForm): $CancellablePromise<$models
  */
 export function SaveScheduler(schedules: { [_ in string]?: $models.Schedule }, limits: $models.Limits): $CancellablePromise<$models.SchedulerRefusal | null> {
     return $Call.ByID(908211766, schedules, limits).then(($result: any) => {
-        return $$createType18($result);
+        return $$createType19($result);
     });
 }
 
@@ -404,7 +446,7 @@ export function SaveScheduler(schedules: { [_ in string]?: $models.Schedule }, l
  */
 export function Scheduler(): $CancellablePromise<$models.SchedulerData> {
     return $Call.ByID(1768662449).then(($result: any) => {
-        return $$createType19($result);
+        return $$createType20($result);
     });
 }
 
@@ -478,7 +520,7 @@ export function SetTorrentSeed(id: string, mode: string, ratio: number, minutes:
  */
 export function SetupBrowsers(): $CancellablePromise<$models.SetupBrowser[]> {
     return $Call.ByID(3887833464).then(($result: any) => {
-        return $$createType21($result);
+        return $$createType22($result);
     });
 }
 
@@ -487,7 +529,7 @@ export function SetupBrowsers(): $CancellablePromise<$models.SetupBrowser[]> {
  */
 export function SetupStatus(): $CancellablePromise<$models.SetupStatus> {
     return $Call.ByID(353354275).then(($result: any) => {
-        return $$createType22($result);
+        return $$createType23($result);
     });
 }
 
@@ -508,7 +550,7 @@ export function ShowInFolder(id: string): $CancellablePromise<void> {
  */
 export function Snapshot(): $CancellablePromise<$models.Snapshot> {
     return $Call.ByID(2559731168).then(($result: any) => {
-        return $$createType23($result);
+        return $$createType24($result);
     });
 }
 
@@ -552,7 +594,7 @@ export function StopSeeding(id: string): $CancellablePromise<void> {
  */
 export function ToolStatus(tool: string, typed: string): $CancellablePromise<$models.ToolStatus> {
     return $Call.ByID(1580169712, tool, typed).then(($result: any) => {
-        return $$createType24($result);
+        return $$createType25($result);
     });
 }
 
@@ -570,7 +612,7 @@ export function TorrentMagnet(id: string): $CancellablePromise<string> {
  */
 export function TorrentProbe(address: string): $CancellablePromise<$models.TorrentProbe> {
     return $Call.ByID(77980764, address).then(($result: any) => {
-        return $$createType25($result);
+        return $$createType26($result);
     });
 }
 
@@ -593,7 +635,7 @@ export function UpdateTools(): $CancellablePromise<void> {
  */
 export function ZipPreview(address: string, token: string): $CancellablePromise<$models.ZipListing> {
     return $Call.ByID(1010280861, address, token).then(($result: any) => {
-        return $$createType26($result);
+        return $$createType27($result);
     });
 }
 
@@ -612,16 +654,17 @@ const $$createType10 = $models.GrabProgress.createFrom;
 const $$createType11 = $models.ExtensionStep.createFrom;
 const $$createType12 = $models.SetupTool.createFrom;
 const $$createType13 = $models.OptionsForm.createFrom;
-const $$createType14 = $models.AddPrefill.createFrom;
-const $$createType15 = $models.ProbeResult.createFrom;
-const $$createType16 = $models.SaveResult.createFrom;
-const $$createType17 = $models.SchedulerRefusal.createFrom;
-const $$createType18 = $Create.Nullable($$createType17);
-const $$createType19 = $models.SchedulerData.createFrom;
-const $$createType20 = $models.SetupBrowser.createFrom;
-const $$createType21 = $Create.Array($$createType20);
-const $$createType22 = $models.SetupStatus.createFrom;
-const $$createType23 = $models.Snapshot.createFrom;
-const $$createType24 = $models.ToolStatus.createFrom;
-const $$createType25 = $models.TorrentProbe.createFrom;
-const $$createType26 = $models.ZipListing.createFrom;
+const $$createType14 = $models.PlayInfo.createFrom;
+const $$createType15 = $models.AddPrefill.createFrom;
+const $$createType16 = $models.ProbeResult.createFrom;
+const $$createType17 = $models.SaveResult.createFrom;
+const $$createType18 = $models.SchedulerRefusal.createFrom;
+const $$createType19 = $Create.Nullable($$createType18);
+const $$createType20 = $models.SchedulerData.createFrom;
+const $$createType21 = $models.SetupBrowser.createFrom;
+const $$createType22 = $Create.Array($$createType21);
+const $$createType23 = $models.SetupStatus.createFrom;
+const $$createType24 = $models.Snapshot.createFrom;
+const $$createType25 = $models.ToolStatus.createFrom;
+const $$createType26 = $models.TorrentProbe.createFrom;
+const $$createType27 = $models.ZipListing.createFrom;

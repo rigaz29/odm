@@ -102,7 +102,9 @@ the system tray first. Then:
   page loaded of at least 512 KB goes to the largest player without a file
   of its own; with several, it lists them. ✕ hides one video's button.
   Drag ⠿ to move the button over the video: the place is kept for the
-  site, and double-clicking ⠿ puts it back. The popup turns the button
+  site, and double-clicking ⠿ puts it back. ▶ plays the video in ODM's
+  player window without downloading it: the site's video, the playlist
+  listing every quality, else the largest file. The popup turns the button
   off everywhere, or on the tab's site. An HLS/DASH stream is listed with each quality its playlist
   offers: resolution, bitrate, codecs and the expected size. ODM reads the
   playlist when the menu opens (starting first if it is not running), with

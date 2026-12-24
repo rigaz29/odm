@@ -720,3 +720,66 @@ func result(out string) (string, error) {
 	}
 	return best, nil
 }
+
+// webPlayable reports a video codec a browser's <video> plays without
+// extra software: H.264, VP8/VP9, AV1. An unnamed codec counts.
+func webPlayable(codec string) bool {
+	c := strings.ToLower(codec)
+	if c == "" {
+		return true
+	}
+	for _, p := range []string{"avc", "h264", "vp8", "vp9", "vp09", "av01", "av1"} {
+		if strings.HasPrefix(c, p) {
+			return true
+		}
+	}
+	return false
+}
+
+// Playable is the format to watch the video in without downloading it,
+// in a player that reads one address: a broadcast's HLS playlist; else the
+// best single file with both video and audio in a codec browsers play
+// (yt-dlp lists worst first, so of equals the later wins); else such a
+// format's HLS playlist. hls says the address is a playlist. Separate
+// video and audio, as YouTube's better qualities come, are left to a
+// player that reads the page itself.
+func (v *Video) Playable() (address string, headers map[string]string, hls, ok bool) {
+	if v.IsLive() {
+		if m, h, ok := v.LiveManifest(); ok {
+			return m, h, true, true
+		}
+		if m, h, ok := v.LiveHTTP(); ok {
+			return m, h, false, true
+		}
+		return "", nil, false, false
+	}
+	better := func(f, best *Format) bool {
+		return best == nil || f.Height > best.Height || (f.Height == best.Height && f.TBR >= best.TBR)
+	}
+	var file, stream *Format
+	for i := range v.Formats {
+		f := &v.Formats[i]
+		if !f.usable() || !f.hasVideo() || !f.hasAudio() || f.URL == "" || !webPlayable(f.VCodec) {
+			continue
+		}
+		switch {
+		case f.Protocol == "http" || f.Protocol == "https":
+			if better(f, file) {
+				file = f
+			}
+		case strings.HasPrefix(f.Protocol, "m3u8"):
+			if better(f, stream) {
+				stream = f
+			}
+		}
+	}
+	switch {
+	case file != nil:
+		return file.URL, file.Headers, false, true
+	case stream != nil && stream.ManifestURL != "":
+		return stream.ManifestURL, stream.Headers, true, true
+	case stream != nil:
+		return stream.URL, stream.Headers, true, true
+	}
+	return "", nil, false, false
+}

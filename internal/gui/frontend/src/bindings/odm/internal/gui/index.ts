@@ -27,6 +27,7 @@ export {
     Limits,
     OptionsError,
     OptionsForm,
+    PlayInfo,
     ProbeResult,
     Quality,
     QueueState,

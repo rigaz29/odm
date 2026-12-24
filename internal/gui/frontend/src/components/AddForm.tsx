@@ -7,10 +7,10 @@
 // main window shows the form in a dialog, a download from the browser in a
 // window of its own.
 
-import { Download, FolderOpen, ListPlus, LoaderCircle } from "lucide-react";
+import { Download, FolderOpen, ListPlus, LoaderCircle, Play } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { api } from "../api";
-import { type AddDefaults, type AddPrefill, type ConvertStatus, type Item, ProbeResult } from "../bindings/odm/internal/gui/models";
+import { type AddDefaults, type AddPrefill, type ConvertStatus, CreateRequest, type Item, ProbeResult } from "../bindings/odm/internal/gui/models";
 import { categoryLabel, displayName, humanBytes, statusKind, statusLabel, withExt } from "../format";
 import { t, tf } from "../i18n";
 import { cn } from "../lib/utils";
@@ -279,8 +279,23 @@ export function AddForm(props: {
     }
   };
 
+  // Play watches the video without downloading it, in ODM's player window.
+  const play = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      await api.play(new CreateRequest({ token: props.token, url, fileName: name }));
+      props.onDone();
+    } catch (e) {
+      setError(String((e as Error)?.message ?? e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   if (!defaults) return <div className="h-96" />;
   const canAdd = url.trim() !== "" && !busy && !torrent?.needsProgram && !noFiles;
+  const canPlay = showConvert && /^https?:\/\//i.test(url.trim()) && !busy;
 
   return (
     <form
@@ -456,6 +471,11 @@ export function AddForm(props: {
         <p className="mr-auto min-w-0 truncate text-xs text-red-600 dark:text-red-400" title={error}>
           {error}
         </p>
+        {showConvert && (
+          <Button type="button" disabled={!canPlay} title={t("Watch it without downloading it")} onClick={() => void play()}>
+            <Play /> {t("Play")}
+          </Button>
+        )}
         <Button type="button" disabled={!canAdd} onClick={() => void create(false, false)}>
           <ListPlus /> {t("Download Later")}
         </Button>

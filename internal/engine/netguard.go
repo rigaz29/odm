@@ -109,6 +109,12 @@ var lookupIPAddr = net.DefaultResolver.LookupIPAddr
 // guardLocal wraps client for a stream whose manifest is at manifestURL.
 // An *http.Transport is cloned, so the guarded connections live in a pool
 // of their own instead of being shared with unguarded downloads.
+// GuardLocal is guardLocal for requests made outside the engine: the
+// player's proxy (internal/play) fetches a playlist's segments too.
+func GuardLocal(client *http.Client, manifestURL string) *http.Client {
+	return guardLocal(client, manifestURL)
+}
+
 func guardLocal(client *http.Client, manifestURL string) *http.Client {
 	if client == nil {
 		client = http.DefaultClient

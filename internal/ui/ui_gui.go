@@ -18,10 +18,15 @@ const Available = true
 // ODM may offer itself for magnet links and .torrent files.
 const Torrents = true
 
+// Player reports whether this UI has the player window, to watch a video
+// without downloading it.
+const Player = true
+
 // Options mirrors the Fyne build's Run options.
 type Options struct {
 	Show     <-chan struct{}
 	Prompt   <-chan engine.AddOptions
+	Play     <-chan engine.AddOptions
 	Hidden   bool
 	Tools    *tools.Keeper
 	FirstRun bool
@@ -29,6 +34,6 @@ type Options struct {
 
 // Run starts the new UI and blocks until ODM quits or ctx ends.
 func Run(ctx context.Context, mgr *engine.Manager, opts Options) error {
-	return gui.Run(ctx, mgr, gui.Options{Show: opts.Show, Prompt: opts.Prompt, Hidden: opts.Hidden, Tools: opts.Tools,
+	return gui.Run(ctx, mgr, gui.Options{Show: opts.Show, Prompt: opts.Prompt, Play: opts.Play, Hidden: opts.Hidden, Tools: opts.Tools,
 		FirstRun: opts.FirstRun})
 }

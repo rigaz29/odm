@@ -6,6 +6,14 @@ All notable changes to ODM are documented here. The format is based on
 
 ## [Unreleased]
 
+### Added
+
+- Browser extension: the download button over videos can be moved and
+  turned off. Drag it by ⠿ anywhere over the video; the place is kept for
+  the site, for every video there, and double-clicking ⠿ puts it back in
+  the top-right corner. The extension's popup turns the button off
+  everywhere ("Download button on videos") or on the tab's site only.
+
 ### Fixed
 
 - Browser extension: every video of a page gets its own "Download this

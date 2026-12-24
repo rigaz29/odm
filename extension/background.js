@@ -606,6 +606,12 @@ if (typeof chrome !== "undefined" && chrome.runtime && chrome.runtime.id) {
       }
       return false;
     }
+    // The tab's page, which a frame cannot read when it is another site's:
+    // the button's settings go by the site the tab shows.
+    if (msg.type === "odm-page") {
+      sendResponse(tab.url || "");
+      return false;
+    }
     if (msg.type === "odm-media-request") {
       tabMedia(tab.id).then((list) => sendResponse(list.filter((x) => x.frameId === sender.frameId)));
       return true; // async response

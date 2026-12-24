@@ -167,7 +167,8 @@ app, or headless with a JSON API.
 - A **Download this video** button appears over each video of a page that
   plays a file of its own, or once the extension sees the page load a video
   or audio file. It names the file after the page title (numbered when the
-  page has several videos). Streams split into many segments (HLS/DASH) are
+  page has several videos). It can be dragged elsewhere over the video, and
+  turned off everywhere or for one site in the extension's popup. Streams split into many segments (HLS/DASH) are
   downloaded segment by segment in the quality you pick (the best by
   default); separate video and
   audio tracks are joined with [ffmpeg](https://ffmpeg.org/) if it is

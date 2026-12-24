@@ -281,3 +281,33 @@ test("numberTitle numbers the videos of a page with several", () => {
   assert.equal(ml.numberTitle("Album", 1, 1), "Album");
   assert.equal(ml.numberTitle("", 2, 3), "");
 });
+
+test("siteKey and buttonOn", () => {
+  assert.equal(ml.siteKey("https://www.Example.com/a?b"), "example.com");
+  assert.equal(ml.siteKey("http://cdn.example.com:8080/"), "cdn.example.com");
+  assert.equal(ml.siteKey("file:///C:/a.html"), "");
+  assert.equal(ml.siteKey("not a url"), "");
+  assert.equal(ml.buttonOn({}, "a.com"), true);
+  assert.equal(ml.buttonOn({ buttons: false }, "a.com"), false);
+  assert.equal(ml.buttonOn({ buttonsOff: ["a.com"] }, "a.com"), false);
+  assert.equal(ml.buttonOn({ buttonsOff: ["a.com"] }, "b.com"), true);
+  assert.equal(ml.buttonOn(undefined, "a.com"), true);
+});
+
+test("buttonSpot and spotOf keep the button inside its video", () => {
+  const r = { left: 100, top: 50, width: 600, height: 300 };
+  // Default: the top-right corner, 8 px in.
+  assert.deepEqual(ml.buttonSpot(r, 200, 26, null), { left: 492, top: 58 });
+  assert.deepEqual(ml.buttonSpot(r, 200, 26, { x: 0, y: 1 }), { left: 108, top: 316 });
+  // Dragged half-way, and back.
+  const spot = ml.spotOf(r, 200, 26, 300, 187);
+  assert.deepEqual(spot, { x: 0.5, y: 0.5 });
+  assert.deepEqual(ml.buttonSpot(r, 200, 26, spot), { left: 300, top: 187 });
+  // Dragged past the edge: held at the edge.
+  assert.deepEqual(ml.spotOf(r, 200, 26, -500, 9999), { x: 0, y: 1 });
+  // The same spot over a smaller video.
+  assert.deepEqual(ml.buttonSpot({ left: 0, top: 0, width: 316, height: 142 }, 200, 26, spot), { left: 58, top: 58 });
+  // A video narrower than the button: no room, the default place.
+  assert.deepEqual(ml.spotOf({ left: 0, top: 0, width: 150, height: 300 }, 200, 26, 40, 8), { x: 1, y: 0 });
+  assert.deepEqual(ml.buttonSpot(r, 200, 26, { x: NaN, y: "a" }), { left: 108, top: 58 });
+});

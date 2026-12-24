@@ -281,7 +281,55 @@
     return count > 1 && title ? `${title} ${n}` : title;
   }
 
-  const api = { fmtSize, orderMedia, mediaLabel, qualityLabel, menuEntries, anyLive, sitePage, siteName, siteTitle, shortError, ago, videoSource, videoItems, numberTitle };
+  // siteKey names a site for the button's settings: its host without
+  // "www.", "" for a page that is not on the web (file:, about:).
+  function siteKey(href) {
+    try {
+      const u = new URL(href);
+      if (u.protocol !== "http:" && u.protocol !== "https:") return "";
+      return u.hostname.toLowerCase().replace(/^www\./, "");
+    } catch {
+      return "";
+    }
+  }
+
+  // buttonOn reports whether videos get the download button on a site:
+  // st is what storage.local holds, { buttons, buttonsOff: [sites] }.
+  function buttonOn(st, site) {
+    return (st && st.buttons) !== false && !((st && st.buttonsOff) || []).includes(site);
+  }
+
+  // The button keeps BUTTON_MARGIN px inside its video. Where it sits is
+  // kept as fractions of the room it has to move in, x from the left and y
+  // from the top, so it takes the same place over a video of another size;
+  // the top-right corner by default.
+  const BUTTON_MARGIN = 8;
+  const DEFAULT_SPOT = { x: 1, y: 0 };
+  const clamp01 = (n) => (Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : 0);
+  const room = (size, button) => Math.max(0, size - button - 2 * BUTTON_MARGIN);
+
+  // buttonSpot is where a w×h button goes over a video's box r ({ left,
+  // top, width, height }), for the spot pos.
+  function buttonSpot(r, w, h, pos) {
+    const p = pos || DEFAULT_SPOT;
+    return {
+      left: r.left + BUTTON_MARGIN + clamp01(p.x) * room(r.width, w),
+      top: r.top + BUTTON_MARGIN + clamp01(p.y) * room(r.height, h),
+    };
+  }
+
+  // spotOf is the spot of a button dragged to left, top over the box r:
+  // buttonSpot's inverse, kept inside the video.
+  function spotOf(r, w, h, left, top) {
+    const rx = room(r.width, w);
+    const ry = room(r.height, h);
+    return {
+      x: rx ? clamp01((left - r.left - BUTTON_MARGIN) / rx) : DEFAULT_SPOT.x,
+      y: ry ? clamp01((top - r.top - BUTTON_MARGIN) / ry) : DEFAULT_SPOT.y,
+    };
+  }
+
+  const api = { fmtSize, orderMedia, mediaLabel, qualityLabel, menuEntries, anyLive, sitePage, siteName, siteTitle, shortError, ago, videoSource, videoItems, numberTitle, siteKey, buttonOn, buttonSpot, spotOf };
   // Always set: in a content script, a page element with id="module"
   // makes the global "module" look defined.
   root.odmMediaList = api;

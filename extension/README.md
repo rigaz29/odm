@@ -100,7 +100,10 @@ the system tray first. Then:
   200×120 gets one: it offers the file the video plays (or its first
   `<source>`, for a player that loads nothing until played), and what the
   page loaded of at least 512 KB goes to the largest player without a file
-  of its own; with several, it lists them. ✕ hides one video's button. An HLS/DASH stream is listed with each quality its playlist
+  of its own; with several, it lists them. ✕ hides one video's button.
+  Drag ⠿ to move the button over the video: the place is kept for the
+  site, and double-clicking ⠿ puts it back. The popup turns the button
+  off everywhere, or on the tab's site. An HLS/DASH stream is listed with each quality its playlist
   offers: resolution, bitrate, codecs and the expected size. ODM reads the
   playlist when the menu opens (starting first if it is not running), with
   the site's cookies. A playlist the player loaded that is only one of those

@@ -7,6 +7,10 @@
   h1 { font-size: 13px; margin: 0 0 10px; display: flex; align-items: center; gap: 8px; }
   .dot { width: 9px; height: 9px; border-radius: 50%; background: #4f8cff; }
   label { display: flex; align-items: center; gap: 8px; margin: 8px 0; }
+  label.sub { margin-left: 22px; }
+  label.off { color: #8b93a7; }
+  #site { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hint { color: #8b93a7; font-size: 11px; margin: -4px 0 8px 22px; }
   button { width: 100%; background: #2b3242; color: #cfd6e6; border: 1px solid #333a4d; border-radius: 8px; padding: 7px; cursor: pointer; }
   .status { color: #8b93a7; margin-top: 8px; font-size: 12px; }
   h2 { font-size: 12px; font-weight: 600; color: #8b93a7; margin: 14px 0 6px; }
@@ -22,6 +26,9 @@
 <body>
   <h1><span class="dot"></span> ODM Integration</h1>
   <label><input id="enabled" type="checkbox" /> Take over downloads</label>
+  <label><input id="buttons" type="checkbox" /> Download button on videos</label>
+  <label class="sub" id="siteRow" hidden><input id="siteButtons" type="checkbox" /> <span id="site"></span></label>
+  <div class="hint">Drag ⠿ to move the button; double-click ⠿ to put it back.</div>
   <button id="test">Test connection</button>
   <div class="status" id="status">—</div>
   <h2>Media on this page</h2>

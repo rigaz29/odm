@@ -5,6 +5,34 @@ chrome.storage.local.get("enabled").then(({ enabled: v = true }) => (enabled.che
 
 enabled.onchange = () => chrome.storage.local.set({ enabled: enabled.checked });
 
+// The download button over videos: everywhere, and on the tab's site.
+const buttons = document.getElementById("buttons");
+const siteRow = document.getElementById("siteRow");
+const siteButtons = document.getElementById("siteButtons");
+chrome.tabs.query({ active: true, currentWindow: true }).then(async ([tab]) => {
+  const site = self.odmMediaList.siteKey((tab && tab.url) || "");
+  const st = await chrome.storage.local.get(["buttons", "buttonsOff"]);
+  buttons.checked = st.buttons !== false;
+  const shown = () => {
+    siteButtons.disabled = !buttons.checked;
+    siteRow.classList.toggle("off", !buttons.checked);
+  };
+  buttons.onchange = () => {
+    chrome.storage.local.set({ buttons: buttons.checked });
+    shown();
+  };
+  shown();
+  if (!site) return;
+  document.getElementById("site").textContent = `on ${site}`;
+  siteRow.hidden = false;
+  siteButtons.checked = !(st.buttonsOff || []).includes(site);
+  siteButtons.onchange = async () => {
+    const { buttonsOff = [] } = await chrome.storage.local.get("buttonsOff");
+    const rest = buttonsOff.filter((s) => s !== site);
+    chrome.storage.local.set({ buttonsOff: siteButtons.checked ? rest : [...rest, site] });
+  };
+});
+
 document.getElementById("test").onclick = () => {
   try {
     const port = chrome.runtime.connectNative("com.ochi.odm");

@@ -11,7 +11,7 @@
   const MIN_H = 120;
   let items = [];
   // medialist.js runs first in the same content-script world.
-  const { fmtSize, menuEntries, anyLive, sitePage, siteName, siteTitle, videoSource, videoItems, numberTitle } = self.odmMediaList;
+  const { fmtSize, menuEntries, anyLive, sitePage, siteName, siteTitle, videoSource, videoItems, numberTitle, siteKey, buttonOn, buttonSpot, spotOf } = self.odmMediaList;
   // ODM's replies about the streams and site pages (their qualities), by
   // URL; asked once each, again when the reply was a failure that may pass.
   const infos = new Map();
@@ -19,6 +19,13 @@
   // One button per video; a video whose button was closed gets none again.
   const buttons = new Map();
   const dismissed = new WeakSet();
+  // The popup's switches (buttons, buttonsOff) and where the button was
+  // dragged on each site (buttonSpots), from storage.local. The site is
+  // the tab's, which a frame of another site asks the background for.
+  let settings = { buttons: true, buttonsOff: [], buttonSpots: {} };
+  let site = window === window.top ? siteKey(location.href) : null;
+  const SETTINGS = ["buttons", "buttonsOff", "buttonSpots"];
+  let loaded = false; // no button before the switches are read
 
   // The videos shown large enough, each with the address it plays.
   function videos() {
@@ -46,6 +53,8 @@
                  border-radius:4px; box-shadow:0 1px 4px rgba(0,0,0,.4); white-space:nowrap; }
         button:hover { background:#388bfd; }
         .x { background:#30363d; padding:4px 7px; }
+        .grip { background:#30363d; padding:4px 6px; cursor:grab; touch-action:none; }
+        .grip.dragging { cursor:grabbing; background:#484f58; }
         .menu, .status { font:13px/1.4 system-ui,sans-serif; }
         .menu { margin-top:4px; background:#161b22; color:#e6edf3; border-radius:4px;
                 box-shadow:0 2px 8px rgba(0,0,0,.5); min-width:220px; max-height:60vh; overflow-y:auto; }
@@ -57,13 +66,14 @@
         .menu .sub { padding-left:20px; }
         .status { margin-top:4px; background:#161b22; color:#e6edf3; padding:4px 10px; border-radius:4px; }
       </style>
-      <div class="bar"><button class="dl"></button><button class="x" title="Hide">✕</button></div>
+      <div class="bar"><button class="grip" title="Drag to move · double-click to put back">⠿</button><button class="dl"></button><button class="x" title="Hide">✕</button></div>
       <div class="menu" hidden></div>
       <div class="status" hidden></div>`;
     const b = {
       host,
       items: [],
       dl: root.querySelector(".dl"),
+      grip: root.querySelector(".grip"),
       x: root.querySelector(".x"),
       menu: root.querySelector(".menu"),
       status: root.querySelector(".status"),
@@ -74,6 +84,7 @@
       host.remove();
       buttons.delete(video);
     });
+    movable(b, video);
     b.dl.addEventListener("click", (e) => {
       e.stopPropagation();
       // A stream or a site's video opens the menu too, to pick its quality.
@@ -82,6 +93,69 @@
     });
     document.documentElement.appendChild(host);
     return b;
+  }
+
+  // movable lets the grip move the button over its video. Once dropped,
+  // the spot is kept for the site, and every button there moves to it.
+  function movable(b, video) {
+    const stop = (e) => {
+      e.stopPropagation();
+      e.preventDefault();
+    };
+    b.grip.addEventListener("click", stop);
+    b.grip.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0) return;
+      stop(e);
+      try {
+        b.grip.setPointerCapture(e.pointerId); // keeps the drag when the pointer leaves the grip
+      } catch {
+        /* a pointer that cannot be captured: the drag works while over the grip */
+      }
+      b.grip.classList.add("dragging");
+      const box = b.host.getBoundingClientRect();
+      b.drag = { x: e.clientX, y: e.clientY, left: box.left, top: box.top, moved: false };
+    });
+    b.grip.addEventListener("pointermove", (e) => {
+      if (!b.drag) return;
+      stop(e);
+      const r = video.getBoundingClientRect();
+      const box = b.host.getBoundingClientRect();
+      // Kept inside the video, as it is shown.
+      const at = buttonSpot(r, box.width, box.height,
+        spotOf(r, box.width, box.height, b.drag.left + e.clientX - b.drag.x, b.drag.top + e.clientY - b.drag.y));
+      b.drag.moved = true;
+      b.host.style.left = `${window.scrollX + at.left}px`;
+      b.host.style.top = `${window.scrollY + at.top}px`;
+    });
+    const drop = (e) => {
+      if (!b.drag) return;
+      stop(e);
+      const moved = b.drag.moved;
+      b.drag = null;
+      b.grip.classList.remove("dragging");
+      if (!moved || !site) return schedule();
+      const r = video.getBoundingClientRect();
+      const box = b.host.getBoundingClientRect();
+      saveSpot(spotOf(r, box.width, box.height, box.left, box.top));
+    };
+    b.grip.addEventListener("pointerup", drop);
+    b.grip.addEventListener("pointercancel", drop);
+    b.grip.addEventListener("dblclick", (e) => {
+      stop(e);
+      saveSpot(null);
+    });
+  }
+
+  // saveSpot keeps the button's spot for the site; null puts it back in
+  // the corner. Read again before writing, as other tabs write too.
+  function saveSpot(spot) {
+    if (!site) return;
+    chrome.storage.local.get("buttonSpots").then(({ buttonSpots = {} }) => {
+      const next = { ...buttonSpots };
+      if (spot) next[site] = { x: Math.round(spot.x * 1000) / 1000, y: Math.round(spot.y * 1000) / 1000 };
+      else delete next[site];
+      return chrome.storage.local.set({ buttonSpots: next });
+    });
   }
 
   function toggleMenu(b) {
@@ -165,7 +239,8 @@
   let raf = 0;
   function place() {
     raf = 0;
-    const vs = videos();
+    const on = loaded && site !== null && buttonOn(settings, site);
+    const vs = on ? videos() : [];
     const lists = videoItems(vs, items, siteItem());
     const shown = new Set();
     let n = 0;
@@ -186,10 +261,11 @@
       if (key !== b.key && !b.menu.hidden) renderMenu(b);
       b.key = key;
       b.dl.textContent = label(list);
-      const r = v.rect;
-      const w = b.host.getBoundingClientRect().width || 220;
-      b.host.style.top = `${window.scrollY + r.top + 8}px`;
-      b.host.style.left = `${window.scrollX + Math.max(r.left, r.right - w - 8)}px`;
+      if (b.drag) return; // the grip moves it
+      const box = b.host.getBoundingClientRect();
+      const at = buttonSpot(v.rect, box.width || 220, box.height || 26, (settings.buttonSpots || {})[site]);
+      b.host.style.top = `${window.scrollY + at.top}px`;
+      b.host.style.left = `${window.scrollX + at.left}px`;
     });
     for (const [el, b] of buttons) {
       if (shown.has(el)) continue;
@@ -212,6 +288,28 @@
   chrome.runtime.sendMessage({ type: "odm-media-request" }, (list) => {
     if (!chrome.runtime.lastError) setItems(list);
   });
+
+  chrome.storage.local.get(SETTINGS).then((st) => {
+    settings = { ...settings, ...st };
+    loaded = true;
+    schedule();
+  });
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area !== "local") return;
+    let any = false;
+    for (const k of SETTINGS) {
+      if (!(k in changes)) continue;
+      any = true;
+      settings = { ...settings, [k]: changes[k].newValue };
+    }
+    if (any) schedule();
+  });
+  if (site === null) {
+    chrome.runtime.sendMessage({ type: "odm-page" }, (url) => {
+      site = chrome.runtime.lastError ? siteKey(location.href) : siteKey(url || location.href);
+      schedule();
+    });
+  }
 
   window.addEventListener("scroll", schedule, { passive: true });
   window.addEventListener("resize", schedule, { passive: true });

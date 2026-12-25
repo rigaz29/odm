@@ -137,11 +137,11 @@ jobs:
           prerelease: ${{ contains(github.ref_name, '-') }}
 
   # Both Macs' builds in one job: macOS machines are few, and of two jobs one
-  # was often cancelled in the queue. The Intel build is cross-compiled:
-  # Apple's clang and SDK build x86_64 with -arch.
+  # was often cancelled in the queue. An Intel machine, as GitHub is short of
+  # arm64 ones; Apple's clang and SDK build either with -arch.
   macos:
     name: Build darwin (arm64, amd64)
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     env:
       TAG: ${{ inputs.tag || github.ref_name }}
     steps:
@@ -150,7 +150,7 @@ jobs:
           ref: ${{ inputs.tag || github.ref }}
       - uses: actions/setup-go@v5
         with:
-          go-version: stable # macos-latest (macOS 26) failed to link with Go 1.23
+          go-version: stable
           cache: true
       - uses: actions/setup-node@v4
         with:

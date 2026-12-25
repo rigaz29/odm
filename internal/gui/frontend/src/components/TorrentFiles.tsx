@@ -36,6 +36,14 @@ export function PrioritySelect({ value, onChange, disabled }: { value: number; o
 // torrent downloads.
 export const playable = (path: string) => /\.(mp4|m4v|mkv|webm|mov|avi|wmv|ts|m2ts|mpe?g|flv|ogv|mp3|m4a|flac|ogg|opus|wav)$/i.test(path);
 
+// mainFile is the file a Play button watches: the largest video or audio
+// file wanted (the film rather than its extras), else the largest of them
+// all; -1 when the torrent has none.
+export function mainFile(files: { index: number; path: string; size: number; wanted: boolean }[]): number {
+  const media = files.filter((f) => playable(f.path)).sort((a, b) => b.size - a.size);
+  return (media.find((f) => f.wanted) ?? media[0])?.index ?? -1;
+}
+
 // PlayFile is the small button that plays a torrent's file.
 export function PlayFile({ onPlay, disabled }: { onPlay: () => void; disabled?: boolean }) {
   return (
@@ -44,7 +52,7 @@ export function PlayFile({ onPlay, disabled }: { onPlay: () => void; disabled?: 
       disabled={disabled}
       title={t("Watch it while it downloads")}
       aria-label={t("Play")}
-      className="inline-flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground disabled:pointer-events-none disabled:opacity-50 [&>svg]:size-3.5"
+      className="inline-flex size-6 shrink-0 items-center justify-center rounded-md text-brand hover:bg-accent disabled:pointer-events-none disabled:opacity-50 [&>svg]:size-4 [&>svg]:fill-current"
       onClick={(e) => {
         e.preventDefault();
         e.stopPropagation();

@@ -6,12 +6,12 @@
 // Closing the window leaves the download running; Cancel pauses it. ODM
 // closes the window when the download finishes.
 
-import { ChevronDown, ChevronUp, CircleStop, Pause, Play, Square } from "lucide-react";
+import { ChevronDown, ChevronUp, CircleStop, MonitorPlay, Pause, Play, Square } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { api } from "../api";
 import type { Chunk, Detail } from "../bindings/odm/internal/gui/models";
 import { FileTile, Sparkline } from "../components/bits";
-import { PieceMap, PlayFile, playable, PRIORITY_NORMAL, PrioritySelect } from "../components/TorrentFiles";
+import { mainFile, PieceMap, PlayFile, playable, PRIORITY_NORMAL, PrioritySelect } from "../components/TorrentFiles";
 import { Button } from "../components/ui/button";
 import { Checkbox } from "../components/ui/checkbox";
 import { Input, Select } from "../components/ui/input";
@@ -35,6 +35,7 @@ export function ProgressWindow({ id }: { id: string }) {
   const [details, setDetails] = useState(true);
   const [limitKB, setLimitKB] = useState("500");
   const [useLimit, setUseLimit] = useState(false);
+  const [playError, setPlayError] = useState("");
   const seeded = useRef(false);
   const page = useRef<HTMLElement>(null);
   const shown = useRef(details);
@@ -95,6 +96,8 @@ export function ProgressWindow({ id }: { id: string }) {
   if (!d || !it) return <div className="h-full bg-background" />;
 
   const running = it.status === "downloading" || it.status === "queued";
+  // A torrent's Play watches its film while it downloads.
+  const film = d.torrent ? mainFile(d.torrent.files.map((f) => ({ index: f.index, path: f.name, size: f.size, wanted: f.priority > 0 }))) : -1;
   const applyLimit = (on: boolean, kb: string) => {
     const v = Number.parseInt(kb, 10);
     void api.setDownloadLimit(id, on && v > 0 ? v * KB : 0);
@@ -238,6 +241,11 @@ export function ProgressWindow({ id }: { id: string }) {
         <p className="text-right text-xs tabular-nums text-muted-foreground">{recording ? t("Recording") : `${decimalText(pct, 1)}%`}</p>
       </div>
 
+      {playError && (
+        <p className="truncate text-xs text-red-600 dark:text-red-400" title={playError}>
+          {playError}
+        </p>
+      )}
       <div className="flex items-center gap-2">
         <Button
           variant="ghost"
@@ -246,6 +254,18 @@ export function ProgressWindow({ id }: { id: string }) {
           {details ? <ChevronUp /> : <ChevronDown />} {details ? t("Hide details") : t("Show details")}
         </Button>
         <span className="flex-1" />
+        {film >= 0 && (
+          <Button
+            variant="outline"
+            title={playError || t("Watch it while it downloads")}
+            onClick={() => {
+              setPlayError("");
+              void api.playTorrent(id, film).catch((e) => setPlayError(String((e as Error)?.message ?? e)));
+            }}
+          >
+            <MonitorPlay /> {t("Play")}
+          </Button>
+        )}
         {seeding ? (
           <Button variant="outline" onClick={() => void api.stopSeeding(id)}>
             <CircleStop /> {t("Stop seeding")}

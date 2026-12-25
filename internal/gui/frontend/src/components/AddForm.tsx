@@ -15,7 +15,7 @@ import { categoryLabel, displayName, humanBytes, statusKind, statusLabel, withEx
 import { t, tf } from "../i18n";
 import { cn } from "../lib/utils";
 import { ProbeCard } from "./ProbeCard";
-import { TorrentFiles } from "./TorrentFiles";
+import { mainFile, TorrentFiles } from "./TorrentFiles";
 import { ZipPreview } from "./ZipPreview";
 import { Button } from "./ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "./ui/dialog";
@@ -315,6 +315,11 @@ export function AddForm(props: {
   if (!defaults) return <div className="h-96" />;
   const canAdd = url.trim() !== "" && !busy && !torrent?.needsProgram && !noFiles;
   const canPlay = showConvert && /^https?:\/\//i.test(url.trim()) && !busy;
+  // A torrent's Play watches its film while it downloads.
+  const film = torrent
+    ? mainFile(torrent.files.map((f, i) => ({ index: i, path: f.pad ? "" : f.path, size: f.size, wanted: !skip.has(i) })))
+    : -1;
+  const canPlayFilm = film >= 0 && !busy && !torrent?.needsProgram;
 
   return (
     <form
@@ -499,6 +504,11 @@ export function AddForm(props: {
         </p>
         {showConvert && (
           <Button type="button" disabled={!canPlay} title={t("Watch it without downloading it")} onClick={() => void play()}>
+            <Play /> {t("Play")}
+          </Button>
+        )}
+        {torrent && film >= 0 && (
+          <Button type="button" disabled={!canPlayFilm} title={t("Watch it while it downloads")} onClick={() => void playFile(film)}>
             <Play /> {t("Play")}
           </Button>
         )}

@@ -141,6 +141,8 @@ function ToolRow({ tool, progress }: { tool: SetupTool; progress?: ToolDone }) {
         ? t("Joins a video with its audio and saves live streams as MP4.")
         : tool.name === "ffmpeg-enc"
           ? t("Converts videos to H.265 when asked to.")
+          : tool.name === "mpv"
+            ? t("Plays videos in ODM's player window.")
           : t("Downloads torrents and magnet links.");
   const found = tool.state === "found";
   return (

@@ -32,7 +32,7 @@ func TestPlayFromTheBrowser(t *testing.T) {
 	if got := w.got(); got != "play v1" {
 		t.Fatalf("opened %q", got)
 	}
-	info := svc.PlayInfo("v1")
+	info := svc.PlayInfo("v1", false)
 	if info.Error != "" || info.Kind != "file" || info.Title != "Album 2" || !strings.HasPrefix(info.Src, "http://127.0.0.1:") {
 		t.Fatalf("info %+v", info)
 	}
@@ -46,7 +46,7 @@ func TestPlayFromTheBrowser(t *testing.T) {
 		t.Fatalf("played %d %q", resp.StatusCode, body)
 	}
 	// The same address again: read once.
-	if again := svc.PlayInfo("v1"); again.Src != info.Src {
+	if again := svc.PlayInfo("v1", false); again.Src != info.Src {
 		t.Fatalf("read again: %s", again.Src)
 	}
 
@@ -61,7 +61,7 @@ func TestPlayFromTheBrowser(t *testing.T) {
 		t.Fatalf("prefill %+v", pre)
 	}
 
-	if info := svc.PlayInfo("v99"); info.Error == "" {
+	if info := svc.PlayInfo("v99", false); info.Error == "" {
 		t.Fatal("an unknown token played")
 	}
 	if err := svc.PlayExternal("v1", "no-such-player"); err == nil {
@@ -80,7 +80,7 @@ func TestPlayFromTheNewDownloadWindow(t *testing.T) {
 	if p == nil || p.opts.Stream == nil || p.opts.Stream.Kind != media.KindHLS || p.opts.Stream.Manifest != "https://cdn.example/live/master.m3u8" {
 		t.Fatalf("played %+v", p)
 	}
-	if info := svc.PlayInfo("v1"); info.Kind != "hls" || !strings.Contains(info.Src, "/https/cdn.example/live/master.m3u8") {
+	if info := svc.PlayInfo("v1", false); info.Kind != "hls" || !strings.Contains(info.Src, "/https/cdn.example/live/master.m3u8") {
 		t.Fatalf("info %+v", info)
 	}
 	for _, bad := range []string{"", "ftp://h/v.mp4", "magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567"} {
@@ -177,7 +177,7 @@ func TestPlayATorrentsFile(t *testing.T) {
 	if !ok {
 		t.Fatalf("opened %q", got)
 	}
-	info := svc.PlayInfo(token)
+	info := svc.PlayInfo(token, false)
 	if info.Error != "" || info.Kind != "file" || info.Title != "02 The Return" || info.Download ||
 		!strings.Contains(info.Src, "/f/") || !strings.HasSuffix(info.Src, "/02%20The_Return.mkv") {
 		t.Fatalf("info %+v", info)

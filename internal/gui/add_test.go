@@ -1,6 +1,7 @@
 package gui
 
 import (
+	"errors"
 	"bytes"
 	"encoding/json"
 	"net/http"
@@ -323,17 +324,18 @@ func (w *stubWindows) openProgress(id string, torrent bool) { w.note("progress "
 func (w *stubWindows) closeProgress(id string) {
 	w.note("close " + id)
 }
-func (w *stubWindows) openComplete(id string)               { w.note("complete " + id) }
-func (w *stubWindows) openOptions(tab string)               { w.note("options " + tab) }
-func (w *stubWindows) openScheduler(newQueue bool)          { w.note("scheduler") }
-func (w *stubWindows) openNotice(q url.Values)              { w.note("notice " + q.Encode()) }
-func (w *stubWindows) openSetup()                           { w.note("setup") }
-func (w *stubWindows) openPlayer(token string)              { w.note("play " + token) }
-func (w *stubWindows) playerOnTop(token string, on bool)    { w.note("ontop " + token) }
-func (w *stubWindows) pickOpen(name, pattern string) string { return w.open }
-func (w *stubWindows) pickSave(name string) string          { return w.save }
-func (w *stubWindows) pickFolder(current string) string     { return current + `\picked` }
-func (w *stubWindows) pickFile(current string) string       { return current + `.exe` }
+func (w *stubWindows) openComplete(id string)                { w.note("complete " + id) }
+func (w *stubWindows) openOptions(tab string)                { w.note("options " + tab) }
+func (w *stubWindows) openScheduler(newQueue bool)           { w.note("scheduler") }
+func (w *stubWindows) openNotice(q url.Values)               { w.note("notice " + q.Encode()) }
+func (w *stubWindows) openSetup()                            { w.note("setup") }
+func (w *stubWindows) openPlayer(token string)               { w.note("play " + token) }
+func (w *stubWindows) playerOnTop(token string, on bool)     { w.note("ontop " + token) }
+func (w *stubWindows) playerSurface(string) (uintptr, error) { return 0, errors.New("no window") }
+func (w *stubWindows) pickOpen(name, pattern string) string  { return w.open }
+func (w *stubWindows) pickSave(name string) string           { return w.save }
+func (w *stubWindows) pickFolder(current string) string      { return current + `\picked` }
+func (w *stubWindows) pickFile(current string) string        { return current + `.exe` }
 func (w *stubWindows) got() string {
 	w.mu.Lock()
 	defer w.mu.Unlock()

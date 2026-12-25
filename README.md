@@ -116,8 +116,8 @@ app, or headless with a JSON API.
   *Open in…* VLC, mpv…). The torrent downloads as any other, into its
   folder, and the pieces the player reads are fetched first, so it starts
   in seconds and seeking works; a file left out is taken in, and a
-  download that is not running starts at once. Films in MKV with H.265,
-  AC3 or DTS usually play in VLC or mpv rather than in the window.
+  download that is not running starts at once. The window lists the
+  torrent's episodes and its subtitle files.
 - The same torrent is not added twice: ODM knows it by its info hash, from
   a magnet link in any form or a `.torrent` file, wherever it came from.
   New Download says it is in the list already and shows it; it can be
@@ -180,13 +180,22 @@ app, or headless with a JSON API.
   Download*, opens the video in ODM's player window. ODM fetches it as the
   browser would (its referrer, cookies and user agent) through a proxy on
   127.0.0.1, so a host that refuses other players still plays, and seeking
-  works where the server allows ranges. The window plays video files and HLS
-  streams; *Open in…* hands the video to mpv, VLC, MPC-HC, PotPlayer, IINA
-  or Celluloid when one is installed, for DASH and for formats the window
-  cannot decode (MKV, AVI, H.265 without Windows' extension). A video page
-  (YouTube…) plays in the best single file yt-dlp finds, often 720p at most;
-  mpv reads the page itself, in its best quality. *Download* in the window
-  opens *New Download* for it. Nothing is saved to disk.
+  works where the server allows ranges. *Download* in the window opens
+  *New Download* for it. The video is not saved to disk.
+- **The player window**: a bar to seek along, volume, speed, full screen,
+  and it goes on from where a video was left. On Windows its *Get mpv*
+  button downloads mpv once (about 29 MB, from mpv's releases on GitHub,
+  checked against its SHA-256), which then plays inside the window: nearly
+  every format (MKV, H.265, AC3, DTS, DASH), subtitle and audio tracks,
+  subtitle files with their delay and size, the quality of an HLS stream,
+  the aspect ratio, and a video page (YouTube…) in up to 1080p. Without
+  mpv, and on Linux and macOS, the web view plays what it can: MP4, WebM,
+  HLS, and a video page in the best single file yt-dlp finds, often 720p at
+  most. *Open in…* hands the video to mpv, VLC, MPC-HC, PotPlayer, IINA or
+  Celluloid when one is installed. Keys: Space or K pauses, ← → go 5
+  seconds and J L 10, ↑ ↓ the volume, M mutes, F full screen, [ ] the
+  speed, C the subtitles, A the audio track, N the next episode, 0–9 a
+  tenth of the video.
 - Streams split into many segments (HLS/DASH) are
   downloaded segment by segment in the quality you pick (the best by
   default); separate video and
@@ -515,7 +524,9 @@ libtorrent (BSD-3-Clause), Boost (BSL-1.0), OpenSSL (Apache-2.0) and
 nlohmann/json (MIT); its archive carries their licences.
 
 The player window bundles [hls.js](https://github.com/video-dev/hls.js)
-(Apache-2.0) for HLS streams.
+(Apache-2.0) for HLS streams. mpv, which ODM downloads for that window
+when asked to, is mpv's own build (GPL 2 or later), a separate program ODM
+runs.
 
 `ffmpeg-enc`, downloaded by ODM to convert videos, is FFmpeg with x265 and
 so GPL 2 or later; it is a separate program ODM runs, and its release

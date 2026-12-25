@@ -8,6 +8,19 @@ All notable changes to ODM are documented here. The format is based on
 
 ### Added
 
+- A new player window. On Windows it can play with mpv, drawn inside the
+  window under ODM's own controls, so MKV, H.265, AC3, DTS and the rest
+  play there: a button in the window downloads mpv once from its own
+  releases on GitHub (about 29 MB). It has a bar to seek along, volume (to
+  150% with mpv), speed, full screen, 10 seconds back and forward and keys
+  for all of it. With mpv come subtitle and audio tracks, a subtitle file
+  opened from the disk or taken from the torrent, their delay and size, the
+  quality of an HLS stream and the aspect ratio, and a video page plays in
+  up to 1080p. Videos go on from where they were left, and a torrent's
+  episodes play one after another. Without mpv, and on Linux and macOS, the
+  same controls play in the web view.
+- `internal/tools` can install a program whose project publishes no
+  checksum list, checked against the SHA-256 GitHub gives with the file.
 - Watch a torrent's video while it downloads: ▶ beside a video or audio
   file in the progress window, or in New Download for a magnet link or a
   `.torrent` file, opens it in the player window, or through Open in… in

@@ -38,6 +38,7 @@ import {
   type ZipListing,
 } from "./bindings/odm/internal/gui/models";
 import * as Service from "./bindings/odm/internal/gui/service";
+import type { PlayerState } from "./player";
 import { applyChange, type Change } from "./snapshot";
 import { mockApi } from "./mock";
 
@@ -72,10 +73,19 @@ export interface Api {
   // The player window (play.go): a video watched without downloading it.
   // play opens the New Download form's address in one.
   play(req: CreateRequest): Promise<void>;
-  playInfo(token: string): Promise<PlayInfo>;
+  playInfo(token: string, web: boolean): Promise<PlayInfo>;
   playExternal(token: string, player: string): Promise<void>;
   playDownload(token: string): Promise<void>;
   playOnTop(token: string, on: boolean): Promise<void>;
+  playOther(token: string, index: number): Promise<void>;
+  playProgress(token: string, seconds: number, duration: number): Promise<void>;
+  // mpv under the player window (player.go).
+  playerStart(token: string): Promise<void>;
+  playerSet(token: string, name: string, value: string | number | boolean): Promise<void>;
+  playerSeek(token: string, seconds: number, relative: boolean, exact: boolean): Promise<void>;
+  playerOpenSub(token: string): Promise<void>;
+  playerTorrentSub(token: string, index: number): Promise<void>;
+  onPlayer(cb: (s: PlayerState) => void): () => void;
   // playTorrent watches a torrent download's file while it downloads;
   // playNewTorrent adds the New Download form's torrent first.
   playTorrent(id: string, index: number): Promise<void>;
@@ -159,6 +169,7 @@ export interface Api {
   setTitle(title: string): void;
   windowSize(): Promise<{ width: number; height: number }>;
   setSize(width: number, height: number): void;
+  setFullscreen(on: boolean): void;
   closeWindow(): void;
 }
 
@@ -166,6 +177,7 @@ const SNAPSHOT_EVENT = "odm:snapshot";
 const APPEARANCE_EVENT = "odm:appearance";
 const UPDATE_EVENT = "odm:update";
 const GRAB_EVENT = "odm:grab";
+const PLAYER_EVENT = "odm:player";
 const SETUP_PROGRESS_EVENT = "odm:setup-progress";
 
 // SetupProgress is how far a tool's download is (setup.go): bytes so far
@@ -220,10 +232,18 @@ const wailsApi: Api = {
   addDefaults: () => Service.AddDefaults(),
   convertStatus: () => Service.ConvertStatus(),
   play: (req) => Service.Play(req),
-  playInfo: (token) => Service.PlayInfo(token),
+  playInfo: (token, web) => Service.PlayInfo(token, web),
   playExternal: (token, player) => Service.PlayExternal(token, player),
   playDownload: (token) => Service.PlayDownload(token),
   playOnTop: (token, on) => Service.PlayOnTop(token, on),
+  playOther: (token, index) => Service.PlayOther(token, index),
+  playProgress: (token, seconds, duration) => Service.PlayProgress(token, seconds, duration),
+  playerStart: (token) => Service.PlayerStart(token),
+  playerSet: (token, name, value) => Service.PlayerSet(token, name, value),
+  playerSeek: (token, seconds, relative, exact) => Service.PlayerSeek(token, seconds, relative, exact),
+  playerOpenSub: (token) => Service.PlayerOpenSub(token),
+  playerTorrentSub: (token, index) => Service.PlayerTorrentSub(token, index),
+  onPlayer: (cb) => Events.On(PLAYER_EVENT, (e) => cb(e.data as PlayerState)),
   playTorrent: (id, index) => Service.PlayTorrent(id, index),
   playNewTorrent: (req, index) => Service.PlayNewTorrent(req, index),
   prefill: (token) => Service.Prefill(token),
@@ -288,6 +308,7 @@ const wailsApi: Api = {
   },
   windowSize: () => Window.Size(),
   setSize: (w, h) => void Window.SetSize(w, h),
+  setFullscreen: (on) => void (on ? Window.Fullscreen() : Window.UnFullscreen()),
   closeWindow: () => void Window.Close(),
 };
 

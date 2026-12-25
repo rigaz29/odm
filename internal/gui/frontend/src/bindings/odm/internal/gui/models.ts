@@ -1411,6 +1411,38 @@ export class OptionsForm {
 }
 
 /**
+ * PlayFile is a file of the torrent being watched.
+ */
+export class PlayFile {
+    "index": number;
+    "name": string;
+    "current": boolean;
+
+    /** Creates a new PlayFile instance. */
+    constructor($$source: Partial<PlayFile> = {}) {
+        if (!("index" in $$source)) {
+            this["index"] = 0;
+        }
+        if (!("name" in $$source)) {
+            this["name"] = "";
+        }
+        if (!("current" in $$source)) {
+            this["current"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new PlayFile instance from a string or object.
+     */
+    static createFrom($$source: any = {}): PlayFile {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new PlayFile($$parsedSource as Partial<PlayFile>);
+    }
+}
+
+/**
  * PlayInfo is what the player window shows. Src is the address the page
  * plays, Kind how ("file", "hls" or "dash"); a video page's (Page) is
  * read by yt-dlp first. Error says why it cannot be played here, when it
@@ -1425,6 +1457,26 @@ export class PlayInfo {
     "players": play$0.Player[];
     "error": string;
     "download": boolean;
+
+    /**
+     * Engine plays it: "mpv", drawn under the page (PlayerStart), or "web",
+     * the page's own <video>. CanInstall offers to download mpv.
+     */
+    "engine": string;
+    "canInstall": boolean;
+
+    /**
+     * Resume is where the video was left, in seconds; 0 plays it from the
+     * start.
+     */
+    "resume": number;
+
+    /**
+     * Files are the torrent's videos, for the next episode, and Subs its
+     * subtitle files.
+     */
+    "files": PlayFile[];
+    "subs": PlayFile[];
 
     /** Creates a new PlayInfo instance. */
     constructor($$source: Partial<PlayInfo> = {}) {
@@ -1449,6 +1501,21 @@ export class PlayInfo {
         if (!("download" in $$source)) {
             this["download"] = false;
         }
+        if (!("engine" in $$source)) {
+            this["engine"] = "";
+        }
+        if (!("canInstall" in $$source)) {
+            this["canInstall"] = false;
+        }
+        if (!("resume" in $$source)) {
+            this["resume"] = 0;
+        }
+        if (!("files" in $$source)) {
+            this["files"] = [];
+        }
+        if (!("subs" in $$source)) {
+            this["subs"] = [];
+        }
 
         Object.assign(this, $$source);
     }
@@ -1458,9 +1525,17 @@ export class PlayInfo {
      */
     static createFrom($$source: any = {}): PlayInfo {
         const $$createField4_0 = $$createType18;
+        const $$createField10_0 = $$createType20;
+        const $$createField11_0 = $$createType20;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("players" in $$parsedSource) {
             $$parsedSource["players"] = $$createField4_0($$parsedSource["players"]);
+        }
+        if ("files" in $$parsedSource) {
+            $$parsedSource["files"] = $$createField10_0($$parsedSource["files"]);
+        }
+        if ("subs" in $$parsedSource) {
+            $$parsedSource["subs"] = $$createField11_0($$parsedSource["subs"]);
         }
         return new PlayInfo($$parsedSource as Partial<PlayInfo>);
     }
@@ -1543,9 +1618,9 @@ export class ProbeResult {
      * Creates a new ProbeResult instance from a string or object.
      */
     static createFrom($$source: any = {}): ProbeResult {
-        const $$createField1_0 = $$createType19;
-        const $$createField6_0 = $$createType21;
-        const $$createField9_0 = $$createType23;
+        const $$createField1_0 = $$createType21;
+        const $$createField6_0 = $$createType23;
+        const $$createField9_0 = $$createType25;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("card" in $$parsedSource) {
             $$parsedSource["card"] = $$createField1_0($$parsedSource["card"]);
@@ -1685,8 +1760,8 @@ export class SaveResult {
      * Creates a new SaveResult instance from a string or object.
      */
     static createFrom($$source: any = {}): SaveResult {
-        const $$createField0_0 = $$createType25;
-        const $$createField1_0 = $$createType27;
+        const $$createField0_0 = $$createType27;
+        const $$createField1_0 = $$createType29;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("refused" in $$parsedSource) {
             $$parsedSource["refused"] = $$createField0_0($$parsedSource["refused"]);
@@ -1804,7 +1879,7 @@ export class Schedule {
      * Creates a new Schedule instance from a string or object.
      */
     static createFrom($$source: any = {}): Schedule {
-        const $$createField6_0 = $$createType28;
+        const $$createField6_0 = $$createType30;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("days" in $$parsedSource) {
             $$parsedSource["days"] = $$createField6_0($$parsedSource["days"]);
@@ -1840,9 +1915,9 @@ export class SchedulerData {
      * Creates a new SchedulerData instance from a string or object.
      */
     static createFrom($$source: any = {}): SchedulerData {
-        const $$createField0_0 = $$createType30;
-        const $$createField1_0 = $$createType32;
-        const $$createField2_0 = $$createType33;
+        const $$createField0_0 = $$createType32;
+        const $$createField1_0 = $$createType34;
+        const $$createField2_0 = $$createType35;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("queues" in $$parsedSource) {
             $$parsedSource["queues"] = $$createField0_0($$parsedSource["queues"]);
@@ -1983,8 +2058,8 @@ export class SetupStatus {
      * Creates a new SetupStatus instance from a string or object.
      */
     static createFrom($$source: any = {}): SetupStatus {
-        const $$createField0_0 = $$createType35;
-        const $$createField2_0 = $$createType37;
+        const $$createField0_0 = $$createType37;
+        const $$createField2_0 = $$createType39;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("tools" in $$parsedSource) {
             $$parsedSource["tools"] = $$createField0_0($$parsedSource["tools"]);
@@ -2130,7 +2205,7 @@ export class Snapshot {
      * Creates a new Snapshot instance from a string or object.
      */
     static createFrom($$source: any = {}): Snapshot {
-        const $$createField0_0 = $$createType38;
+        const $$createField0_0 = $$createType40;
         const $$createField1_0 = $$createType0;
         const $$createField2_0 = $$createType0;
         const $$createField3_0 = $$createType0;
@@ -2274,7 +2349,7 @@ export class TorrentDetail {
      * Creates a new TorrentDetail instance from a string or object.
      */
     static createFrom($$source: any = {}): TorrentDetail {
-        const $$createField8_0 = $$createType40;
+        const $$createField8_0 = $$createType42;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("files" in $$parsedSource) {
             $$parsedSource["files"] = $$createField8_0($$parsedSource["files"]);
@@ -2428,7 +2503,7 @@ export class TorrentProbe {
      * Creates a new TorrentProbe instance from a string or object.
      */
     static createFrom($$source: any = {}): TorrentProbe {
-        const $$createField2_0 = $$createType42;
+        const $$createField2_0 = $$createType44;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("files" in $$parsedSource) {
             $$parsedSource["files"] = $$createField2_0($$parsedSource["files"]);
@@ -2548,7 +2623,7 @@ export class ZipListing {
      * Creates a new ZipListing instance from a string or object.
      */
     static createFrom($$source: any = {}): ZipListing {
-        const $$createField0_0 = $$createType44;
+        const $$createField0_0 = $$createType46;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("entries" in $$parsedSource) {
             $$parsedSource["entries"] = $$createField0_0($$parsedSource["entries"]);
@@ -2577,29 +2652,31 @@ const $$createType15 = SiteLogin.createFrom;
 const $$createType16 = $Create.Array($$createType15);
 const $$createType17 = play$0.Player.createFrom;
 const $$createType18 = $Create.Array($$createType17);
-const $$createType19 = Card.createFrom;
-const $$createType20 = Quality.createFrom;
-const $$createType21 = $Create.Array($$createType20);
-const $$createType22 = TorrentProbe.createFrom;
-const $$createType23 = $Create.Nullable($$createType22);
-const $$createType24 = OptionsError.createFrom;
+const $$createType19 = PlayFile.createFrom;
+const $$createType20 = $Create.Array($$createType19);
+const $$createType21 = Card.createFrom;
+const $$createType22 = Quality.createFrom;
+const $$createType23 = $Create.Array($$createType22);
+const $$createType24 = TorrentProbe.createFrom;
 const $$createType25 = $Create.Nullable($$createType24);
-const $$createType26 = Appearance.createFrom;
+const $$createType26 = OptionsError.createFrom;
 const $$createType27 = $Create.Nullable($$createType26);
-const $$createType28 = $Create.Array($Create.Any);
-const $$createType29 = QueueState.createFrom;
-const $$createType30 = $Create.Array($$createType29);
-const $$createType31 = Schedule.createFrom;
-const $$createType32 = $Create.Map($Create.Any, $$createType31);
-const $$createType33 = Limits.createFrom;
-const $$createType34 = SetupTool.createFrom;
-const $$createType35 = $Create.Array($$createType34);
-const $$createType36 = SetupBrowser.createFrom;
+const $$createType28 = Appearance.createFrom;
+const $$createType29 = $Create.Nullable($$createType28);
+const $$createType30 = $Create.Array($Create.Any);
+const $$createType31 = QueueState.createFrom;
+const $$createType32 = $Create.Array($$createType31);
+const $$createType33 = Schedule.createFrom;
+const $$createType34 = $Create.Map($Create.Any, $$createType33);
+const $$createType35 = Limits.createFrom;
+const $$createType36 = SetupTool.createFrom;
 const $$createType37 = $Create.Array($$createType36);
-const $$createType38 = $Create.Array($$createType3);
-const $$createType39 = TorrentFileDetail.createFrom;
-const $$createType40 = $Create.Array($$createType39);
-const $$createType41 = TorrentFileRow.createFrom;
+const $$createType38 = SetupBrowser.createFrom;
+const $$createType39 = $Create.Array($$createType38);
+const $$createType40 = $Create.Array($$createType3);
+const $$createType41 = TorrentFileDetail.createFrom;
 const $$createType42 = $Create.Array($$createType41);
-const $$createType43 = ZipEntry.createFrom;
+const $$createType43 = TorrentFileRow.createFrom;
 const $$createType44 = $Create.Array($$createType43);
+const $$createType45 = ZipEntry.createFrom;
+const $$createType46 = $Create.Array($$createType45);

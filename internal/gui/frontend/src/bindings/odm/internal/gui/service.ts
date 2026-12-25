@@ -329,10 +329,11 @@ export function PlayExternal(token: string, id: string): $CancellablePromise<voi
 
 /**
  * PlayInfo is the player window's video, read on the first call (a video
- * page through yt-dlp, which can take a while).
+ * page through yt-dlp, which can take a while). web asks for it to play in
+ * the page even with mpv, which could not play it.
  */
-export function PlayInfo(token: string): $CancellablePromise<$models.PlayInfo> {
-    return $Call.ByID(257283710, token).then(($result: any) => {
+export function PlayInfo(token: string, web: boolean): $CancellablePromise<$models.PlayInfo> {
+    return $Call.ByID(257283710, token, web).then(($result: any) => {
         return $$createType14($result);
     });
 }
@@ -354,12 +355,68 @@ export function PlayOnTop(token: string, on: boolean): $CancellablePromise<void>
 }
 
 /**
+ * PlayOther has the window play another file of its torrent; the page
+ * then asks PlayInfo again.
+ */
+export function PlayOther(token: string, index: number): $CancellablePromise<void> {
+    return $Call.ByID(2060005468, token, index);
+}
+
+/**
+ * PlayProgress saves the place in the window's video, to go on from there
+ * the next time.
+ */
+export function PlayProgress(token: string, seconds: number, duration: number): $CancellablePromise<void> {
+    return $Call.ByID(2206980849, token, seconds, duration);
+}
+
+/**
  * PlayTorrent watches the file of index of the torrent download id while
  * it downloads: a file left out is downloaded after all, and the download
  * starts at once if it is not running.
  */
 export function PlayTorrent(id: string, index: number): $CancellablePromise<void> {
     return $Call.ByID(687832384, id, index);
+}
+
+/**
+ * PlayerOpenSub asks for a subtitle file and shows it.
+ */
+export function PlayerOpenSub(token: string): $CancellablePromise<void> {
+    return $Call.ByID(2054665125, token);
+}
+
+/**
+ * PlayerSeek goes to seconds in the video, or that far from the place it
+ * is at. Dragging along the bar asks for the nearest keyframe (exact
+ * false), which is quicker.
+ */
+export function PlayerSeek(token: string, seconds: number, relative: boolean, exact: boolean): $CancellablePromise<void> {
+    return $Call.ByID(2917799989, token, seconds, relative, exact);
+}
+
+/**
+ * PlayerSet sets one of mpv's properties: a track by its id or "no", a
+ * volume in percent, a delay in seconds.
+ */
+export function PlayerSet(token: string, name: string, value: any): $CancellablePromise<void> {
+    return $Call.ByID(628532447, token, name, value);
+}
+
+/**
+ * PlayerStart plays the window's video in mpv, starting it first. Its
+ * state then comes as PlayerEvent events.
+ */
+export function PlayerStart(token: string): $CancellablePromise<void> {
+    return $Call.ByID(3581637643, token);
+}
+
+/**
+ * PlayerTorrentSub shows a subtitle file of the torrent, fetched first if
+ * it is not in yet.
+ */
+export function PlayerTorrentSub(token: string, index: number): $CancellablePromise<void> {
+    return $Call.ByID(1112965017, token, index);
 }
 
 /**

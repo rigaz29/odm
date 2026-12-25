@@ -8,7 +8,8 @@
 //
 // Gotchas:
 //   - Nothing is run or kept unless its checksum matches the one in the
-//     same release; a release without one is refused.
+//     same release, or the one GitHub gives with the file where the
+//     project publishes none (mpv); a release without one is refused.
 //   - Windows cannot replace a program that is running but can rename it,
 //     so the old copy is moved aside (".old") and removed later.
 //   - The folder is per user and not roaming (%LocalAppData%\odm\tools on
@@ -29,6 +30,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"path"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -65,8 +67,11 @@ type Tool struct {
 	// TagPrefix picks the newest release whose tag starts with it (a repo
 	// that publishes other things too); "" takes the repo's latest release.
 	TagPrefix string
-	Asset     string // the asset to download; "" when this OS has none
-	Sums      string // the asset listing SHA-256 checksums ("<hex>  <name>")
+	Asset     string // the asset to download; "" when this OS has none. A "*" in it matches any text (a version)
+	// Sums is the asset listing SHA-256 checksums ("<hex>  <name>"); ""
+	// takes the SHA-256 GitHub gives with the asset itself, for a project
+	// that publishes no list.
+	Sums string
 	// Files are the programs installed: the asset itself saved under
 	// Files[0], or for a .zip or .tar.gz asset, the files of these names
 	// inside it.
@@ -159,8 +164,23 @@ func Libtorrent() Tool {
 	return t
 }
 
+// Mpv is mpv's own build for Windows, which plays in ODM's player window
+// (internal/mpv); installed when the person asks for it there. Elsewhere
+// the window plays in the web view.
+func Mpv() Tool {
+	t := Tool{Name: "mpv", Repo: "mpv-player/mpv", Files: []string{exe("mpv"), "vulkan-1.dll"}, OnDemand: true}
+	if runtime.GOOS == "windows" && runtime.GOARCH == "amd64" {
+		t.Asset = "mpv-v*-x86_64-pc-windows-msvc.zip"
+	}
+	return t
+}
+
 // All are the tools ODM keeps.
-func All() []Tool { return []Tool{YtDlp(), FFmpeg(), Libtorrent(), FFmpegEnc()} }
+func All() []Tool { return []Tool{YtDlp(), FFmpeg(), Libtorrent(), FFmpegEnc(), Mpv()} }
+
+// Optional reports whether t is only offered where it is used (converting
+// a video, the player window), not among the programs ODM lacks.
+func (t Tool) Optional() bool { return t.Name == "ffmpeg-enc" || t.Name == "mpv" }
 
 // maxAsset bounds a download.
 const maxAsset = 512 << 20
@@ -206,9 +226,10 @@ type release struct {
 	Draft      bool   `json:"draft"`
 	Prerelease bool   `json:"prerelease"`
 	Assets     []struct {
-		Name string `json:"name"`
-		URL  string `json:"browser_download_url"`
-		Size int64  `json:"size"`
+		Name   string `json:"name"`
+		URL    string `json:"browser_download_url"`
+		Size   int64  `json:"size"`
+		Digest string `json:"digest"` // "sha256:<hex>"
 	} `json:"assets"`
 }
 
@@ -219,6 +240,23 @@ func (r *release) asset(name string) string {
 		}
 	}
 	return ""
+}
+
+// match is the release's asset that pattern names, and the SHA-256 GitHub
+// gives with it.
+func (r *release) match(pattern string) (name, sum string) {
+	for _, a := range r.Assets {
+		if ok, _ := path.Match(pattern, a.Name); !ok {
+			continue
+		}
+		if h, ok := strings.CutPrefix(a.Digest, "sha256:"); ok && len(h) == 64 {
+			if _, err := hex.DecodeString(h); err == nil {
+				sum = strings.ToLower(h)
+			}
+		}
+		return a.Name, sum
+	}
+	return "", ""
 }
 
 func (in *Installer) get(ctx context.Context, url string) (*http.Response, error) {
@@ -311,25 +349,29 @@ func (in *Installer) Install(ctx context.Context, t Tool, progress Progress) (st
 	if in.Installed(t) == r.Tag {
 		return r.Tag, nil
 	}
-	sumsURL, assetURL := r.asset(t.Sums), r.asset(t.Asset)
-	if sumsURL == "" || assetURL == "" {
+	asset, want := r.match(t.Asset)
+	sumsURL, assetURL := r.asset(t.Sums), r.asset(asset)
+	if assetURL == "" || t.Sums != "" && sumsURL == "" || t.Sums == "" && want == "" {
 		return "", fmt.Errorf("%s %s has no %s with its checksum", t.Name, r.Tag, t.Asset)
 	}
-	resp, err := in.get(ctx, sumsURL)
-	if err != nil {
-		return "", err
-	}
-	want, ok := checksum(io.LimitReader(resp.Body, 1<<20), t.Asset)
-	resp.Body.Close()
-	if !ok {
-		return "", fmt.Errorf("%s %s lists no checksum for %s", t.Name, r.Tag, t.Asset)
+	if t.Sums != "" {
+		resp, err := in.get(ctx, sumsURL)
+		if err != nil {
+			return "", err
+		}
+		var ok bool
+		want, ok = checksum(io.LimitReader(resp.Body, 1<<20), asset)
+		resp.Body.Close()
+		if !ok {
+			return "", fmt.Errorf("%s %s lists no checksum for %s", t.Name, r.Tag, asset)
+		}
 	}
 
 	if err := os.MkdirAll(in.Dir, 0o755); err != nil {
 		return "", err
 	}
 	in.cleanOld()
-	tmp := filepath.Join(in.Dir, ".download-"+t.Asset)
+	tmp := filepath.Join(in.Dir, ".download-"+asset)
 	defer os.Remove(tmp)
 	if err := in.fetch(ctx, assetURL, tmp, want, progress); err != nil {
 		return "", fmt.Errorf("downloading %s: %w", t.Name, err)
@@ -392,8 +434,8 @@ func (in *Installer) cleanOld() {
 	}
 }
 
-// fetch downloads url to path, refusing it unless its SHA-256 is want.
-func (in *Installer) fetch(ctx context.Context, url, path, want string, progress Progress) error {
+// fetch downloads url to file, refusing it unless its SHA-256 is want.
+func (in *Installer) fetch(ctx context.Context, url, file, want string, progress Progress) error {
 	resp, err := in.get(ctx, url)
 	if err != nil {
 		return err
@@ -402,7 +444,7 @@ func (in *Installer) fetch(ctx context.Context, url, path, want string, progress
 	if resp.ContentLength > maxAsset {
 		return fmt.Errorf("%d bytes is more than expected", resp.ContentLength)
 	}
-	f, err := os.Create(path)
+	f, err := os.Create(file)
 	if err != nil {
 		return err
 	}

@@ -135,7 +135,8 @@ func Run(ctx context.Context, mgr *engine.Manager, opts Options) error {
 		svc.openTorrentPaths(e.Context().DroppedFiles())
 	})
 
-	windows := &appWindows{app: app, background: background, theme: windowTheme(look.Theme)}
+	windows := &appWindows{app: app, background: background, theme: windowTheme(look.Theme), playerClosed: svc.closePlayer}
+	app.OnShutdown(svc.closePlayers)
 	svc.mu.Lock()
 	svc.windows = windows
 	svc.keeper = opts.Tools

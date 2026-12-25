@@ -29,6 +29,7 @@ type fakeGitHub struct {
 	srv       *httptest.Server
 	releases  map[string][]fakeRelease // repo -> newest first
 	sums      map[string]string        // asset -> checksum line override
+	digests   map[string]string        // asset -> the digest GitHub gives with it
 	downloads atomic.Int32
 }
 
@@ -49,7 +50,11 @@ func newFakeGitHub(t *testing.T) *fakeGitHub {
 func (g *fakeGitHub) list(r fakeRelease) map[string]any {
 	var assets []map[string]any
 	for name, data := range r.assets {
-		assets = append(assets, map[string]any{"name": name, "browser_download_url": g.srv.URL + "/dl/" + r.tag + "/" + name, "size": len(data)})
+		a := map[string]any{"name": name, "browser_download_url": g.srv.URL + "/dl/" + r.tag + "/" + name, "size": len(data)}
+		if d := g.digests[name]; d != "" {
+			a["digest"] = d
+		}
+		assets = append(assets, a)
 	}
 	if r.sums != "" {
 		assets = append(assets, map[string]any{"name": r.sums, "browser_download_url": g.srv.URL + "/dl/" + r.tag + "/" + r.sums})
@@ -204,6 +209,30 @@ func TestInstallRefusesWhatDoesNotMatch(t *testing.T) {
 	g.releases["o/prog"][0].sums = ""
 	if _, err := in.Install(context.Background(), program, nil); err == nil {
 		t.Fatal("a release without checksums was installed")
+	}
+}
+
+func TestInstallByGitHubsDigest(t *testing.T) {
+	g := newFakeGitHub(t)
+	z := zipOf(t, map[string]string{"bin/mpv.exe": "mpv", "bin/vulkan-1.dll": "vulkan"})
+	const asset = "mpv-v0.42.0-x86_64-pc-windows-msvc.zip"
+	mpv := Tool{Name: "mpv", Repo: "o/mpv", Asset: "mpv-v*-x86_64-pc-windows-msvc.zip", Files: []string{"mpv.exe", "vulkan-1.dll"}}
+	g.releases["o/mpv"] = []fakeRelease{{tag: "v0.42.0", assets: map[string][]byte{asset: z, "mpv-v0.42.0-x86_64-pc-windows-msvc-pdb.zip": []byte("symbols")}}}
+	in := installer(t, g)
+	if _, err := in.Install(context.Background(), mpv, nil); err == nil {
+		t.Fatal("a file with no digest was installed")
+	}
+	g.digests = map[string]string{asset: "sha256:" + strings.Repeat("ab", 32)}
+	if _, err := in.Install(context.Background(), mpv, nil); err == nil {
+		t.Fatal("a file that does not match its digest was installed")
+	}
+	sum := sha256.Sum256(z)
+	g.digests[asset] = "sha256:" + hex.EncodeToString(sum[:])
+	if v, err := in.Install(context.Background(), mpv, nil); err != nil || v != "v0.42.0" {
+		t.Fatalf("installed %q, %v", v, err)
+	}
+	if b, _ := os.ReadFile(filepath.Join(in.Dir, "vulkan-1.dll")); string(b) != "vulkan" {
+		t.Fatalf("vulkan-1.dll holds %q", b)
 	}
 }
 

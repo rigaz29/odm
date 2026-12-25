@@ -13,6 +13,7 @@ import (
 	"odm/internal/engine"
 	"odm/internal/media"
 	"odm/internal/play"
+	"odm/internal/tools"
 )
 
 // The player window: a video watched without downloading it, through the
@@ -32,6 +33,17 @@ type PlayInfo struct {
 	Players  []play.Player `json:"players"`
 	Error    string        `json:"error"`
 	Download bool          `json:"download"`
+	// Engine plays it: "mpv", drawn under the page (PlayerStart), or "web",
+	// the page's own <video>. CanInstall offers to download mpv.
+	Engine     string `json:"engine"`
+	CanInstall bool   `json:"canInstall"`
+	// Resume is where the video was left, in seconds; 0 plays it from the
+	// start.
+	Resume float64 `json:"resume"`
+	// Files are the torrent's videos, for the next episode, and Subs its
+	// subtitle files.
+	Files []PlayFile `json:"files"`
+	Subs  []PlayFile `json:"subs"`
 }
 
 // playing is one player window's video: what was asked for (an address,
@@ -174,18 +186,34 @@ func (s *Service) resolve(p *playing) {
 }
 
 // PlayInfo is the player window's video, read on the first call (a video
-// page through yt-dlp, which can take a while).
-func (s *Service) PlayInfo(token string) PlayInfo {
+// page through yt-dlp, which can take a while). web asks for it to play in
+// the page even with mpv, which could not play it.
+func (s *Service) PlayInfo(token string, web bool) PlayInfo {
 	p := s.played(token)
 	if p == nil {
-		return PlayInfo{Error: "This video is no longer open. Play it again from the browser."}
+		return PlayInfo{Error: "This video is no longer open. Play it again from the browser.", Players: []play.Player{}, Files: []PlayFile{}, Subs: []PlayFile{}}
 	}
-	s.resolve(p)
-	info := PlayInfo{Title: p.src.Title, Src: p.addr, Kind: string(p.src.Kind), Page: p.src.Page, Players: play.Players(),
-		Download: p.local == nil}
+	info := PlayInfo{Players: play.Players(), Download: p.local == nil, Engine: "web", Resume: s.places().at(placeKey(p)),
+		CanInstall: tools.Mpv().Supported() && s.tools() != nil, Files: []PlayFile{}, Subs: []PlayFile{}}
 	if info.Players == nil {
 		info.Players = []play.Player{}
 	}
+	if mpvProgram() != "" {
+		info.CanInstall = false
+		if !web {
+			info.Engine = "mpv"
+		}
+	}
+	if p.local != nil {
+		info.Files, info.Subs = torrentLists(p.local)
+	}
+	if info.Engine == "mpv" && p.local == nil && p.opts.Site != nil && engine.YtDlpPath() != "" {
+		// mpv reads the page itself: no need to have yt-dlp read it twice.
+		info.Title, info.Page, info.Kind = playTitle(p.opts), p.opts.URL, string(play.File)
+		return info
+	}
+	s.resolve(p)
+	info.Title, info.Src, info.Kind, info.Page = p.src.Title, p.addr, string(p.src.Kind), p.src.Page
 	if p.err != nil {
 		info.Src = ""
 		info.Error = p.err.Error()

@@ -27,6 +27,7 @@ export {
     Limits,
     OptionsError,
     OptionsForm,
+    PlayFile,
     PlayInfo,
     ProbeResult,
     Quality,

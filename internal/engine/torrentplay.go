@@ -167,3 +167,22 @@ func (p *TorrentPlay) Want(ctx context.Context, off, n int64, seek bool) (int64,
 	}
 	return got, nil
 }
+
+// ID is the torrent download's, and Index the file's in it.
+func (p *TorrentPlay) ID() string { return p.id }
+func (p *TorrentPlay) Index() int { return p.index }
+
+// Files are the torrent's files, by index, for the player's list of
+// episodes and subtitles.
+func (p *TorrentPlay) Files() []TorrentFile {
+	d := p.m.get(p.id)
+	if d == nil {
+		return nil
+	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if d.Torrent == nil {
+		return nil
+	}
+	return append([]TorrentFile(nil), d.Torrent.Files...)
+}

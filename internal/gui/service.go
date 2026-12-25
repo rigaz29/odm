@@ -145,6 +145,10 @@ type Service struct {
 	// The player windows' videos (play.go), by token, oldest first.
 	plays     map[string]*playing
 	playOrder []string
+	// Each player window's mpv (player.go), by token, and where videos
+	// were left (places.go).
+	players map[string]*player
+	placed  *places
 	// The window's looks at torrents (torrent.go), by address.
 	tmu      sync.Mutex
 	torrents map[string]*torrentProbe

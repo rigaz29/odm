@@ -34,6 +34,9 @@ type windowOpener interface {
 	// (play.go); playerOnTop keeps it above the other windows or not.
 	openPlayer(token string)
 	playerOnTop(token string, on bool)
+	// playerSurface is the native window in the player window of token for
+	// mpv to draw in.
+	playerSurface(token string) (uintptr, error)
 	pickFolder(current string) string
 	pickFile(current string) string
 	pickOpen(filterName, pattern string) string

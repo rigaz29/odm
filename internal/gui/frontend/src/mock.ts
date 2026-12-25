@@ -6,6 +6,7 @@
 // other file; ?view=add&token=demo opens it prefilled as the browser would.
 
 import type { Api, SetupProgress } from "./api";
+import type { PlayerState, PlayerTrack } from "./player";
 import { Player } from "./bindings/odm/internal/play/models";
 import {
   About,
@@ -155,6 +156,22 @@ function makeItems(n: number): Item[] {
 function wave(seed: number, around: number, n = 60): number[] {
   return Array.from({ length: n }, (_, k) => Math.max(0, around * (0.75 + 0.25 * Math.sin(k * 0.45 + seed) + 0.1 * Math.cos(k * 1.7 + seed * 2))));
 }
+
+// A made-up mpv for the player window.
+const track = (id: number, type: string, o: Partial<PlayerTrack>): PlayerTrack => ({ id, type, title: "", lang: "", codec: "", channels: 0, height: 0, bitrate: 0, selected: false, ...o });
+const mpv: PlayerState = {
+  token: "", loaded: false, ended: false, closed: false, error: "", title: "", paused: false, waiting: false, time: 754, duration: 3125, buffered: 1100,
+  volume: 80, muted: false, speed: 1, subDelay: 0, subScale: 1, aspect: "",
+  tracks: [
+    track(1, "video", { codec: "hevc", height: 1080, selected: true }),
+    track(1, "audio", { lang: "ind", codec: "ac3", channels: 6, selected: true }),
+    track(2, "audio", { lang: "eng", codec: "aac", channels: 2, title: "Commentary" }),
+    track(1, "sub", { lang: "ind", codec: "subrip", selected: true }),
+    track(2, "sub", { lang: "eng", codec: "ass", title: "SDH" }),
+  ],
+};
+const mpvWatch = new Set<(s: PlayerState) => void>();
+const tellMpv = () => mpvWatch.forEach((cb) => cb({ ...mpv }));
 
 export function mockApi(): Api {
   const q = new URLSearchParams(location.search);
@@ -324,19 +341,47 @@ export function mockApi(): Api {
     addDefaults: async () => new AddDefaults({ folder: String.raw`C:\Users\me\Downloads`, connections: 8, categories, queues, queue: "Main", convert: false }),
     convertStatus: async () => new ConvertStatus({ state: "install" }),
     play: async () => {},
-    // ?view=player&token=file|hls|dash|bad|torrent, with ?src= for a real video.
+    // ?view=player&token=file|hls|dash|bad|torrent, with ?src= for a real
+    // video; torrent plays in a made-up mpv, over nothing.
     playInfo: async (token) => {
       await new Promise((r) => setTimeout(r, 300));
       const players = [new Player({ id: "mpv", name: "mpv" }), new Player({ id: "vlc", name: "VLC" })];
-      if (token === "bad") return new PlayInfo({ title: "Pertunjukan", page: "https://www.youtube.com/watch?v=x", players, error: "this page has no format a player can read at one address; open it in mpv, or download it" });
+      if (token === "bad") return new PlayInfo({ title: "Pertunjukan", page: "https://www.youtube.com/watch?v=x", players, files: [], subs: [], engine: "web", canInstall: true, error: "this page has no format a player can read at one address; open it in mpv, or download it" });
       const src = new URLSearchParams(location.search).get("src") ?? "";
       const kind = token === "hls" || token === "dash" ? token : "file";
-      if (token === "torrent") return new PlayInfo({ title: "Big Buck Bunny 1080p", src, kind, players });
-      return new PlayInfo({ title: "Album liburan 2", src, kind, players, download: true });
+      if (token === "torrent") return new PlayInfo({ title: "Nusantara Documentary S01E01", src, kind, players, engine: "mpv", resume: 754,
+        files: [1, 2, 3].map((n) => ({ index: n - 1, name: `Nusantara/Episode 0${n}.mkv`, current: n === 1 })), subs: [{ index: 3, name: "Subs/indonesian.srt", current: false }, { index: 4, name: "Subs/english.srt", current: false }] });
+      return new PlayInfo({ title: "Album liburan 2", src, kind, players, files: [], subs: [], engine: "web", canInstall: true, download: true });
     },
     playExternal: async () => {},
     playDownload: async () => {},
     playOnTop: async () => {},
+    playOther: async () => {},
+    playProgress: async () => {},
+    playerStart: async (token) => {
+      mpv.token = token;
+      mpv.loaded = true;
+      setInterval(() => {
+        if (!mpv.paused) mpv.time = Math.min(mpv.duration, mpv.time + 0.25 * mpv.speed);
+        tellMpv();
+      }, 250);
+    },
+    playerSet: async (_token, name, value) => {
+      const type = { vid: "video", aid: "audio", sid: "sub" }[name];
+      if (type) mpv.tracks = mpv.tracks.map((x) => (x.type === type ? { ...x, selected: x.id === value } : x));
+      else Object.assign(mpv, { [{ pause: "paused", mute: "muted", "sub-delay": "subDelay", "sub-scale": "subScale", "video-aspect-override": "aspect" }[name] ?? name]: value });
+      tellMpv();
+    },
+    playerSeek: async (_token, seconds, relative) => {
+      mpv.time = Math.max(0, Math.min(mpv.duration, relative ? mpv.time + seconds : seconds));
+      tellMpv();
+    },
+    playerOpenSub: async () => {},
+    playerTorrentSub: async () => {},
+    onPlayer: (cb) => {
+      mpvWatch.add(cb);
+      return () => mpvWatch.delete(cb);
+    },
     playTorrent: async () => {},
     playNewTorrent: async () => {},
     prefill: async (token) =>
@@ -583,6 +628,7 @@ export function mockApi(): Api {
     setTitle: (title) => void (document.title = title),
     windowSize: async () => ({ width: window.innerWidth, height: window.innerHeight }),
     setSize: () => {},
+    setFullscreen: (on) => void (on ? document.documentElement.requestFullscreen() : document.exitFullscreen()).catch(() => {}),
     closeWindow: () => window.close(),
   };
 }

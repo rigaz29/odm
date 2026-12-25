@@ -581,6 +581,9 @@ func (s *Service) ToolStatus(tool, typed string) ToolStatus {
 	if tool == tools.FFmpegEnc().Name {
 		return encoderStatus()
 	}
+	if tool == tools.Mpv().Name {
+		return s.mpvStatus()
+	}
 	locate, version := ffmpeg.Locate, ffmpeg.Version
 	if tool == "yt-dlp" {
 		locate, version = ytdlp.Locate, ytdlp.Version

@@ -3,12 +3,15 @@
 package gui
 
 import (
+	"errors"
 	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
+	"github.com/wailsapp/wails/v3/pkg/events"
 )
 
 // appWindows opens ODM's other windows: New Download for a download the
@@ -20,20 +23,25 @@ type appWindows struct {
 	app        *application.App
 	background application.RGBA
 	theme      application.Theme
+	// playerClosed is told that the player window of a token closes.
+	playerClosed func(token string)
+
+	mu       sync.Mutex
+	surfaces map[string]uintptr // what mpv draws in, by the window's name
 }
 
-func (w *appWindows) open(name, title, view string, query url.Values, width, height int, onTop bool) {
+func (w *appWindows) open(name, title, view string, query url.Values, width, height int, onTop bool, more ...func(*application.WebviewWindowOptions)) application.Window {
 	if win, ok := w.app.Window.GetByName(name); ok {
 		win.Show()
 		win.Focus()
-		return
+		return win
 	}
 	query.Set("view", view)
 	// Smaller on a screen too small for it, with room for Windows' frame
 	// (workarea.go).
 	areaW, areaH, _ := workArea()
 	width, height = fitSize(width, height, areaW, areaH, 64)
-	win := w.app.Window.NewWithOptions(application.WebviewWindowOptions{
+	o := application.WebviewWindowOptions{
 		Name:             name,
 		Title:            title,
 		Width:            width,
@@ -45,8 +53,13 @@ func (w *appWindows) open(name, title, view string, query url.Values, width, hei
 		AlwaysOnTop:      onTop,
 		InitialPosition:  application.WindowCentered,
 		Windows:          application.WindowsWindow{Theme: w.theme},
-	})
+	}
+	for _, f := range more {
+		f(&o)
+	}
+	win := w.app.Window.NewWithOptions(o)
 	win.Focus()
+	return win
 }
 
 // openAdd shows the New Download window for the hand-off token. It stays
@@ -60,7 +73,51 @@ func (w *appWindows) openAdd(token string) {
 // the New Download window does, since the browser keeps the focus; the
 // window's pin lets it go behind them (playerOnTop).
 func (w *appWindows) openPlayer(token string) {
-	w.open("play-"+token, "ODM Player", "player", url.Values{"token": {token}}, 960, 600, true)
+	name := "play-" + token
+	win := w.open(name, "ODM Player", "player", url.Values{"token": {token}}, 960, 580, true, seeThrough)
+	win.OnWindowEvent(events.Common.WindowDidResize, func(*application.WindowEvent) {
+		w.mu.Lock()
+		host := w.surfaces[name]
+		w.mu.Unlock()
+		if host != 0 {
+			fitSurface(win, host)
+		}
+	})
+	win.OnWindowEvent(events.Common.WindowClosing, func(*application.WindowEvent) {
+		w.mu.Lock()
+		delete(w.surfaces, name)
+		w.mu.Unlock()
+		if w.playerClosed != nil {
+			go w.playerClosed(token)
+		}
+	})
+}
+
+// playerSurface is the window mpv draws in, inside the player window of
+// token (surface_windows.go), made the first time.
+func (w *appWindows) playerSurface(token string) (uintptr, error) {
+	name := "play-" + token
+	win, ok := w.app.Window.GetByName(name)
+	if !ok {
+		return 0, errors.New("the player window is not open")
+	}
+	w.mu.Lock()
+	host := w.surfaces[name]
+	w.mu.Unlock()
+	if host != 0 {
+		return host, nil
+	}
+	host, err := newSurface(win)
+	if err != nil {
+		return 0, err
+	}
+	w.mu.Lock()
+	if w.surfaces == nil {
+		w.surfaces = map[string]uintptr{}
+	}
+	w.surfaces[name] = host
+	w.mu.Unlock()
+	return host, nil
 }
 
 func (w *appWindows) playerOnTop(token string, on bool) {

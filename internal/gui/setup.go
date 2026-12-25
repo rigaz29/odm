@@ -94,8 +94,8 @@ func (s *Service) SetupStatus() SetupStatus {
 	}
 	for _, t := range tools.All() {
 		st := s.setupTool(t.Name)
-		if t.Name == tools.FFmpegEnc().Name && st.State == "missing" {
-			continue // optional: installed when a video is to be converted
+		if t.Optional() && st.State == "missing" {
+			continue // installed where it is used
 		}
 		out.Tools = append(out.Tools, st)
 	}
@@ -134,8 +134,8 @@ func (s *Service) SetSetupAtStart(on bool) {
 func (s *Service) missingTools() []string {
 	var out []string
 	for _, t := range tools.All() {
-		if t.Name == tools.FFmpegEnc().Name {
-			continue // optional: installed when a video is to be converted
+		if t.Optional() {
+			continue // installed where it is used
 		}
 		if st := s.setupTool(t.Name); st.CanInstall && st.State != "found" {
 			out = append(out, t.Name)

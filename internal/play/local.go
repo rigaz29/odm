@@ -79,6 +79,9 @@ var videoTypes = map[string]string{
 	".wav": "audio/wav",
 }
 
+// Video reports whether name is a video or audio file a player plays.
+func Video(name string) bool { return videoTypes[strings.ToLower(filepath.Ext(name))] != "" }
+
 // byteRange reads a Range header for a file of size bytes: the first and
 // last byte asked for. ok is false for no range (or one ODM does not
 // serve, such as several at once): the whole file is sent. bad is a range

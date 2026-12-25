@@ -10,6 +10,11 @@ on:
       tag:
         description: The release to add its missing macOS builds to
         required: true
+      runner:
+        description: The macOS machine to build on (either builds both)
+        type: choice
+        options: [macos-latest, macos-15-intel]
+        default: macos-latest
 
 permissions:
   contents: write
@@ -137,11 +142,11 @@ jobs:
           prerelease: ${{ contains(github.ref_name, '-') }}
 
   # Both Macs' builds in one job: macOS machines are few, and of two jobs one
-  # was often cancelled in the queue. An Intel machine, as GitHub is short of
-  # arm64 ones; Apple's clang and SDK build either with -arch.
+  # was often cancelled in the queue. Apple's clang and SDK build either
+  # architecture with -arch.
   macos:
     name: Build darwin (arm64, amd64)
-    runs-on: macos-15-intel
+    runs-on: ${{ inputs.runner || 'macos-latest' }}
     env:
       TAG: ${{ inputs.tag || github.ref_name }}
     steps:

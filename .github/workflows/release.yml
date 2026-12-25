@@ -3,6 +3,13 @@ name: Release
 on:
   push:
     tags: ["v*"]
+  # Adds the macOS builds a release lacks (GitHub cancels a job that waits
+  # too long for a macOS machine): gh workflow run release.yml -f tag=v0.8.2
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The release to add its missing macOS builds to
+        required: true
 
 permissions:
   contents: write
@@ -10,6 +17,7 @@ permissions:
 jobs:
   build:
     name: Build ${{ matrix.label }}
+    if: github.event_name == 'push'
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -42,20 +50,6 @@ jobs:
             goarch: arm64
             name: odm
             ui: fyne
-          - os: macos-latest
-            label: darwin-arm64
-            goos: darwin
-            goarch: arm64
-            name: odm
-            ui: gui
-          # Intel Macs: cross-compiled on the arm64 runner; Apple's clang and
-          # SDK build x86_64 with -arch.
-          - os: macos-latest
-            label: darwin-amd64
-            goos: darwin
-            goarch: amd64
-            name: odm
-            ui: gui
           - os: windows-latest
             label: windows-amd64
             goos: windows
@@ -66,7 +60,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
-          go-version: stable # macos-latest (macOS 26) failed to link with Go 1.23
+          go-version: stable
           cache: true
 
       - name: Install GTK 4 and WebKitGTK 6.0
@@ -102,9 +96,6 @@ jobs:
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
           LDFLAGS="-s -w -X odm/internal/version.Version=${VERSION}"
-          if [ "${{ matrix.goos }}" = "darwin" ] && [ "${{ matrix.goarch }}" = "amd64" ]; then
-            export CGO_CFLAGS="-arch x86_64" CGO_LDFLAGS="-arch x86_64"
-          fi
           # production is Wails' release mode (no right-click menu of the web
           # view or developer tools). Windows needs no cgo; the rest does.
           case "${{ matrix.goos }}/${{ matrix.ui }}" in
@@ -145,8 +136,70 @@ jobs:
           # update check (releases/latest) does not offer.
           prerelease: ${{ contains(github.ref_name, '-') }}
 
+  # Both Macs' builds in one job: macOS machines are few, and of two jobs one
+  # was often cancelled in the queue. The Intel build is cross-compiled:
+  # Apple's clang and SDK build x86_64 with -arch.
+  macos:
+    name: Build darwin (arm64, amd64)
+    runs-on: macos-latest
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable # macos-latest (macOS 26) failed to link with Go 1.23
+          cache: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: internal/gui/frontend/package-lock.json
+
+      - name: Build the page
+        working-directory: internal/gui/frontend
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+
+      - name: Build and package
+        run: |
+          for arch in arm64 amd64; do
+            clang=$([ "$arch" = amd64 ] && echo x86_64 || echo arm64)
+            mkdir -p "stage/$arch"
+            CGO_ENABLED=1 GOOS=darwin GOARCH=$arch \
+              CGO_CFLAGS="-arch $clang" CGO_LDFLAGS="-arch $clang" \
+              go build -tags gui,production -trimpath \
+              -ldflags "-s -w -X odm/internal/version.Version=${TAG#v}" \
+              -o "stage/$arch/odm" ./cmd/odm
+            lipo "stage/$arch/odm" -verify_arch "$clang"
+            cp README.md LICENSE "stage/$arch/"
+            tar -czf "odm-darwin-$arch.tar.gz" -C "stage/$arch" .
+          done
+
+      # A build people may have downloaded already is not replaced.
+      - name: Keep the builds the release has
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$TAG" --json assets --jq '.assets[].name' > have.txt
+          for f in odm-darwin-*.tar.gz; do
+            if grep -qx "$f" have.txt; then rm "$f"; fi
+          done
+          ls -l odm-darwin-*.tar.gz
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.tag || github.ref_name }}
+          files: odm-darwin-*.tar.gz
+          prerelease: ${{ contains(inputs.tag || github.ref_name, '-') }}
+
   extension:
     name: Browser extension
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

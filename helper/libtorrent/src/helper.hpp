@@ -12,9 +12,11 @@
 #include <chrono>
 #include <condition_variable>
 #include <deque>
+#include <cstdint>
 #include <map>
 #include <memory>
 #include <mutex>
+#include <set>
 #include <string>
 
 namespace odm {
@@ -28,14 +30,26 @@ struct Torrent {
   std::string resume;
   bool has_metadata = false;
   // finishing: the torrent finished and its cache is being written out;
-  // "finished" follows once it is on the disk.
+  // "finished" follows once it is on the disk (flush finish_flush).
   bool finishing = false;
+  std::uint64_t finish_flush = 0;
   // saving: a save_resume_data is under way.
   bool saving = false;
   // removing: remove was asked; the torrent only waits for libtorrent to
   // let it go (and to delete its files when delete_files is set).
   bool removing = false;
   bool delete_files = false;
+  // The flush_cache calls made and the cache_flushed alerts come back, in
+  // order: a flush waits for the writes asked before it.
+  std::uint64_t flushes = 0;
+  std::uint64_t flushed = 0;
+  // stream: a piece libtorrent has may still wait to be written (it counts
+  // once it passed its hash check), so a piece is said to be there for a
+  // player once a flush asked after it came is done. on_disk are those
+  // pieces; waiting those that wait for the flush numbered stream_flush.
+  std::set<int> on_disk;
+  std::set<int> waiting;
+  std::uint64_t stream_flush = 0;
 };
 
 class Helper {
@@ -65,6 +79,9 @@ class Helper {
   json cmd_pieces(json const& msg);
   json cmd_file_progress(json const& msg);
   json cmd_stream(json const& msg);
+  // flush has libtorrent write out the torrent's cache and returns the
+  // flush's number (Torrent::flushes).
+  std::uint64_t flush(Torrent& t);
 
   void handle_alerts();
   void on_alert(lt::alert* a);
@@ -81,10 +98,8 @@ class Helper {
   std::string state_;
   std::unique_ptr<lt::session> ses_;
   std::map<std::string, Torrent> torrents_;
-  // outstanding counts the save_resume_data calls not answered yet;
-  // flushing the flush_cache calls of quitting.
+  // outstanding counts the save_resume_data calls not answered yet.
   int outstanding_ = 0;
-  int flushing_ = 0;
   bool quitting_ = false;
 
   std::chrono::milliseconds status_interval_{1000};

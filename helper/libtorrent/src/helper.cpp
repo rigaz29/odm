@@ -585,8 +585,9 @@ Helper::json Helper::cmd_file_progress(json const& msg) {
 // cmd_stream serves a file being watched while it downloads: the pieces
 // from offset on, for length bytes and ahead more, are fetched before the
 // others, in their order, and the reply says how many bytes from offset are
-// on the disk already. A piece counts once libtorrent has it, which is once
-// it passed its hash check and its blocks are written.
+// on the disk already, up to the end of those pieces. libtorrent has a
+// piece once it passed its hash check, which may be before its blocks are
+// written: a piece counts once a flush asked after it came is done.
 Helper::json Helper::cmd_stream(json const& msg) {
   Torrent& t = torrent(msg);
   auto ti = t.handle.torrent_file();
@@ -614,9 +615,18 @@ Helper::json Helper::cmd_stream(json const& msg) {
   auto has = [&](int p) {
     return st.is_seeding || (p < st.pieces.size() && st.pieces.get_bit(lt::piece_index_t{p}));
   };
-  // The bytes from off to the end of the last piece in a row it has.
+  auto on_disk = [&](int p) { return t.on_disk.count(p) != 0; };
+  // The bytes from off to the end of the last piece in a row on the disk.
   int have = first - 1;
-  while (have < last && has(have + 1)) ++have;
+  while (have < last && has(have + 1) && on_disk(have + 1)) ++have;
+  // The pieces it has that are not known to be on the disk yet wait for a
+  // flush, one at a time.
+  if (t.stream_flush == 0) {
+    for (int p = have + 1; p <= last; ++p) {
+      if (has(p) && !on_disk(p)) t.waiting.insert(p);
+    }
+    if (!t.waiting.empty()) t.stream_flush = flush(t);
+  }
   std::int64_t available = 0;
   if (have >= first) available = std::min(size, (have + 1) * plen - start) - off;
   // The pieces wanted now first, then those read next: libtorrent asks the
@@ -677,15 +687,21 @@ void Helper::on_alert(lt::alert* a) {
     // then opens, renames or checks are whole.
     if (t->handle.status({}).total_wanted > 0) {
       t->finishing = true;
-      t->handle.flush_cache();
+      t->finish_flush = flush(*t);
     }
     save_resume(*t);
     return;
   }
   if (auto* p = lt::alert_cast<lt::cache_flushed_alert>(a)) {
-    if (flushing_ > 0) --flushing_;
     Torrent* t = find(p->handle);
-    if (t != nullptr && t->finishing && !t->removing) {
+    if (t == nullptr) return;
+    ++t->flushed;
+    if (t->stream_flush != 0 && t->flushed >= t->stream_flush) {
+      t->on_disk.insert(t->waiting.begin(), t->waiting.end());
+      t->waiting.clear();
+      t->stream_flush = 0;
+    }
+    if (t->finishing && t->flushed >= t->finish_flush && !t->removing) {
       t->finishing = false;
       emit({{"event", "finished"}, {"key", t->key}});
     }
@@ -840,6 +856,11 @@ void Helper::on_metadata(Torrent& t) {
   save_resume(t);
 }
 
+std::uint64_t Helper::flush(Torrent& t) {
+  t.handle.flush_cache();
+  return ++t.flushes;
+}
+
 void Helper::save_resume(Torrent& t) {
   if (t.saving || t.removing || t.resume.empty()) return;
   t.saving = true;
@@ -852,12 +873,16 @@ void Helper::shutdown() {
   // data counts every piece checked.
   ses_->pause();
   for (auto& [key, t] : torrents_) {
-    if (t.removing) continue;
-    t.handle.flush_cache();
-    ++flushing_;
+    if (!t.removing) flush(t);
   }
+  auto flushing = [this] {
+    for (auto const& [key, t] : torrents_) {
+      if (!t.removing && t.flushed < t.flushes) return true;
+    }
+    return false;
+  };
   auto until = steady::now() + kQuitWait;
-  while (flushing_ > 0 && steady::now() < until) {
+  while (flushing() && steady::now() < until) {
     ses_->wait_for_alert(std::chrono::milliseconds(100));
     handle_alerts();
   }

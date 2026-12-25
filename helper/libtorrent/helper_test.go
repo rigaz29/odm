@@ -699,10 +699,12 @@ func TestStream(t *testing.T) {
 			t.Errorf("%v: %v", bad, r)
 		}
 	}
-	// Once it is all in, all of it is available from anywhere.
+	// Once it is all in, all of it is available from anywhere, up to the
+	// pieces asked for.
 	h.event("finished", 60*time.Second, nil)
+	h.streamed("l", path, index, 1000, int64(len(film))-1000, film, nil)
 	r := h.call(msg{"cmd": "stream", "key": "l", "file": index, "offset": 1000, "length": 1})
-	if r.num("available") != int64(len(film))-1000 {
-		t.Errorf("stream once finished: %v", r)
+	if n := r.num("available"); n < 1 || n > 32<<10 {
+		t.Errorf("stream of one byte: %v", r)
 	}
 }

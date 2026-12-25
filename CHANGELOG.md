@@ -6,6 +6,8 @@ All notable changes to ODM are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.8.2] - 2026-12-25
+
 ### Added
 
 - A new player window. On Windows it can play with mpv, drawn inside the
@@ -1074,7 +1076,8 @@ All notable changes to ODM are documented here. The format is based on
   instance); no TCP port is opened unless `-serve` is given, and that
   listener requires a per-run token and rejects foreign origins.
 
-[Unreleased]: https://github.com/rigaz29/odm/compare/v0.8.1...HEAD
+[Unreleased]: https://github.com/rigaz29/odm/compare/v0.8.2...HEAD
+[0.8.2]: https://github.com/rigaz29/odm/releases/tag/v0.8.2
 [0.8.1]: https://github.com/rigaz29/odm/releases/tag/v0.8.1
 [0.8.0]: https://github.com/rigaz29/odm/releases/tag/v0.8.0
 [0.7.2]: https://github.com/rigaz29/odm/releases/tag/v0.7.2

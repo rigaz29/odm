@@ -11,7 +11,7 @@ import { useEffect, useRef, useState } from "react";
 import { api } from "../api";
 import type { Chunk, Detail } from "../bindings/odm/internal/gui/models";
 import { FileTile, Sparkline } from "../components/bits";
-import { PieceMap, PRIORITY_NORMAL, PrioritySelect } from "../components/TorrentFiles";
+import { PieceMap, PlayFile, playable, PRIORITY_NORMAL, PrioritySelect } from "../components/TorrentFiles";
 import { Button } from "../components/ui/button";
 import { Checkbox } from "../components/ui/checkbox";
 import { Input, Select } from "../components/ui/input";
@@ -345,8 +345,17 @@ function TorrentParts({ id, d }: { id: string; d: Detail }) {
                       onCheckedChange={(v) => choose({ [f.index]: v === true ? PRIORITY_NORMAL : 0 })}
                     />
                   </td>
-                  <td className="truncate px-2 py-1" title={f.name}>
-                    {f.name}
+                  <td className="px-2 py-1" title={f.name}>
+                    <span className="flex items-center gap-1">
+                      <span className="min-w-0 flex-1 truncate">{f.name}</span>
+                      {playable(f.name) && (
+                        <PlayFile
+                          onPlay={() =>
+                            void api.playTorrent(id, f.index).catch((e) => setError(String((e as Error)?.message ?? e)))
+                          }
+                        />
+                      )}
+                    </span>
                   </td>
                   <td className="whitespace-nowrap px-2 py-1 text-right tabular-nums">{humanBytes(f.size) || "0 B"}</td>
                   <td className="px-2 py-1 text-right tabular-nums">{p === 0 && f.done === 0 ? "-" : `${f.size > 0 ? Math.floor((f.done / f.size) * 100) : 100}%`}</td>

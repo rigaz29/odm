@@ -1,6 +1,8 @@
 package gui
 
 import (
+	"context"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -109,5 +111,88 @@ func TestPlayTitle(t *testing.T) {
 		if got := playTitle(c.o); got != c.want {
 			t.Errorf("playTitle(%+v) = %q, want %q", c.o, got, c.want)
 		}
+	}
+}
+
+// fakeTorrents is a torrent backend that downloads nothing and says each
+// file is all there.
+type fakeTorrents struct{}
+
+func (fakeTorrents) Inspect(ctx context.Context, file, magnet string) (engine.TorrentMeta, error) {
+	return engine.TorrentMeta{}, errors.New("no")
+}
+func (fakeTorrents) Add(ctx context.Context, a engine.TorrentAdd) error { return nil }
+func (fakeTorrents) Watch(id string) (<-chan engine.TorrentEvent, func()) {
+	return make(chan engine.TorrentEvent), func() {}
+}
+func (fakeTorrents) Pause(ctx context.Context, id string) error { return nil }
+func (fakeTorrents) SetFiles(ctx context.Context, id string, names map[int]string, priorities []int) error {
+	return nil
+}
+func (fakeTorrents) Rename(ctx context.Context, id string, names map[int]string) error { return nil }
+func (fakeTorrents) Move(ctx context.Context, id, savePath string) error               { return nil }
+func (fakeTorrents) SetLimits(ctx context.Context, id string, download, upload int64) error {
+	return nil
+}
+func (fakeTorrents) Reconfigure() {}
+func (fakeTorrents) Detail(ctx context.Context, id string) (engine.TorrentDetail, error) {
+	return engine.TorrentDetail{}, nil
+}
+func (fakeTorrents) Remove(ctx context.Context, id string, deleteFiles bool) error { return nil }
+func (fakeTorrents) Stream(ctx context.Context, id string, index int, off, n, ahead int64, clear bool) (int64, error) {
+	return n, nil
+}
+
+// Play on a torrent's file in the New Download window adds the torrent as
+// a download that runs, with that file in it, and opens the player on it.
+func TestPlayATorrentsFile(t *testing.T) {
+	prev, prevDir := engine.Torrents, engine.TorrentDir
+	engine.Torrents, engine.TorrentDir = fakeTorrents{}, t.TempDir()
+	t.Cleanup(func() { engine.Torrents, engine.TorrentDir = prev, prevDir })
+	svc, mgr := newTestService(t)
+	w := &stubWindows{}
+	svc.windows = w
+	addr := "https://example.com/Season.torrent"
+	svc.torrents = map[string]*torrentProbe{addr: {state: TorrentProbe{Name: "Season", Files: []TorrentFileRow{
+		{Path: "Season/01.mkv", Size: 100},
+		{Path: ".pad/1", Size: 4, Pad: true},
+		{Path: "Season/02 The_Return.mkv", Size: 200},
+	}}}}
+	if err := svc.Play(CreateRequest{URL: addr}); err == nil {
+		t.Fatal("a torrent played as an address")
+	}
+	if err := svc.PlayNewTorrent(CreateRequest{URL: addr, Skip: []int{0, 2}}, 2); err != nil {
+		t.Fatal(err)
+	}
+	list := mgr.List()
+	if len(list) != 1 {
+		t.Fatalf("%d downloads", len(list))
+	}
+	tj, _ := mgr.Torrent(list[0].ID)
+	if !tj.Files[0].Skip || tj.Files[2].Skip {
+		t.Fatalf("files %+v", tj.Files)
+	}
+	got := w.got()
+	token, ok := strings.CutPrefix(got[strings.LastIndex(got, "play "):], "play ")
+	if !ok {
+		t.Fatalf("opened %q", got)
+	}
+	info := svc.PlayInfo(token)
+	if info.Error != "" || info.Kind != "file" || info.Title != "02 The Return" || info.Download ||
+		!strings.Contains(info.Src, "/f/") || !strings.HasSuffix(info.Src, "/02%20The_Return.mkv") {
+		t.Fatalf("info %+v", info)
+	}
+	if err := svc.PlayDownload(token); err == nil {
+		t.Error("Download offered for a torrent's file")
+	}
+	// The same torrent again plays from the download in the list.
+	if err := svc.PlayNewTorrent(CreateRequest{URL: addr}, 0); err != nil {
+		t.Fatal(err)
+	}
+	if n := len(mgr.List()); n != 1 {
+		t.Fatalf("%d downloads", n)
+	}
+	if err := svc.PlayTorrent(list[0].ID, 1); err == nil {
+		t.Error("the pad plays")
 	}
 }

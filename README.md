@@ -111,6 +111,13 @@ app, or headless with a JSON API.
   it left out can still be ticked: the torrent downloads it into its
   folder and is complete again. The list marks a seeding torrent and its
   upload speed.
+- **Watch while it downloads**: ▶ beside a video or audio file, in the
+  progress window or in *New Download*, opens it in the player window (or
+  *Open in…* VLC, mpv…). The torrent downloads as any other, into its
+  folder, and the pieces the player reads are fetched first, so it starts
+  in seconds and seeking works; a file left out is taken in, and a
+  download that is not running starts at once. Films in MKV with H.265,
+  AC3 or DTS usually play in VLC or mpv rather than in the window.
 - The same torrent is not added twice: ODM knows it by its info hash, from
   a magnet link in any form or a `.torrent` file, wherever it came from.
   New Download says it is in the list already and shows it; it can be

@@ -22,24 +22,28 @@ import (
 // PlayInfo is what the player window shows. Src is the address the page
 // plays, Kind how ("file", "hls" or "dash"); a video page's (Page) is
 // read by yt-dlp first. Error says why it cannot be played here, when it
-// cannot; Players can still be offered then.
+// cannot; Players can still be offered then. Download offers the window's
+// Download button: not for a torrent's file, a download already.
 type PlayInfo struct {
-	Title   string        `json:"title"`
-	Src     string        `json:"src"`
-	Kind    string        `json:"kind"`
-	Page    string        `json:"page"`
-	Players []play.Player `json:"players"`
-	Error   string        `json:"error"`
+	Title    string        `json:"title"`
+	Src      string        `json:"src"`
+	Kind     string        `json:"kind"`
+	Page     string        `json:"page"`
+	Players  []play.Player `json:"players"`
+	Error    string        `json:"error"`
+	Download bool          `json:"download"`
 }
 
-// playing is one player window's video: what was asked for, and once it
-// was read, where the proxy serves it.
+// playing is one player window's video: what was asked for (an address,
+// or a torrent download's file), and once it was read, where the proxy
+// serves it.
 type playing struct {
-	opts engine.AddOptions
-	once sync.Once
-	src  play.Source
-	addr string
-	err  error
+	opts  engine.AddOptions
+	local *engine.TorrentPlay
+	once  sync.Once
+	src   play.Source
+	addr  string
+	err   error
 }
 
 const maxPlaying = 32 // player windows' videos remembered
@@ -69,6 +73,10 @@ func (s *Service) proxyFor() *play.Proxy {
 // keepPlay stores a video to play for its window and returns the token
 // the window asks with.
 func (s *Service) keepPlay(o engine.AddOptions) string {
+	return s.keep(&playing{opts: o})
+}
+
+func (s *Service) keep(p *playing) string {
 	s.amu.Lock()
 	defer s.amu.Unlock()
 	if s.plays == nil {
@@ -76,7 +84,7 @@ func (s *Service) keepPlay(o engine.AddOptions) string {
 	}
 	s.seq++
 	token := "v" + strconv.Itoa(s.seq)
-	s.plays[token] = &playing{opts: o}
+	s.plays[token] = p
 	s.playOrder = append(s.playOrder, token)
 	for len(s.playOrder) > maxPlaying {
 		delete(s.plays, s.playOrder[0])
@@ -150,6 +158,11 @@ func (s *Service) sourceOf(ctx context.Context, o engine.AddOptions) (play.Sourc
 // proxy.
 func (s *Service) resolve(p *playing) {
 	p.once.Do(func() {
+		if p.local != nil {
+			p.src = play.Source{Kind: play.File, Title: playTitle(engine.AddOptions{FileName: p.local.Name()}), Local: p.local}
+			p.addr, p.err = s.proxyFor().Add(p.src)
+			return
+		}
 		ctx, cancel := context.WithTimeout(context.Background(), siteWait)
 		defer cancel()
 		p.src, p.err = s.sourceOf(ctx, p.opts)
@@ -168,7 +181,8 @@ func (s *Service) PlayInfo(token string) PlayInfo {
 		return PlayInfo{Error: "This video is no longer open. Play it again from the browser."}
 	}
 	s.resolve(p)
-	info := PlayInfo{Title: p.src.Title, Src: p.addr, Kind: string(p.src.Kind), Page: p.src.Page, Players: play.Players()}
+	info := PlayInfo{Title: p.src.Title, Src: p.addr, Kind: string(p.src.Kind), Page: p.src.Page, Players: play.Players(),
+		Download: p.local == nil}
 	if info.Players == nil {
 		info.Players = []play.Player{}
 	}
@@ -206,6 +220,9 @@ func (s *Service) PlayDownload(token string) error {
 	if p == nil {
 		return errors.New("this video is no longer open")
 	}
+	if p.local != nil {
+		return errors.New("this video is downloading already")
+	}
 	w := s.opener()
 	if w == nil {
 		return errors.New("no window to open")
@@ -240,7 +257,7 @@ func (s *Service) Play(r CreateRequest) error {
 		return errors.New("only an http or https address can be played")
 	}
 	if s.hasTorrentProbe(addr) || s.isTorrentAddress(addr) {
-		return errors.New("a torrent cannot be played without downloading it")
+		return errors.New("choose the torrent's file to play in the list of its files")
 	}
 	pre := s.prefill(r.Token)
 	fromBrowser := pre.URL != "" && addr == strings.TrimSpace(pre.URL)
@@ -274,4 +291,51 @@ func (s *Service) Play(r CreateRequest) error {
 	}
 	s.openPlay(o)
 	return nil
+}
+
+// PlayTorrent watches the file of index of the torrent download id while
+// it downloads: a file left out is downloaded after all, and the download
+// starts at once if it is not running.
+func (s *Service) PlayTorrent(id string, index int) error {
+	tp, err := s.mgr.PlayTorrent(id, index)
+	if err != nil {
+		return err
+	}
+	s.poke()
+	w := s.opener()
+	if w == nil {
+		return errors.New("no window to open")
+	}
+	w.openPlayer(s.keep(&playing{local: tp}))
+	return nil
+}
+
+// PlayNewTorrent adds the New Download window's torrent as a download that
+// starts at once, with the file of index in it, and watches that file. The
+// same torrent in the list already is played from there.
+func (s *Service) PlayNewTorrent(r CreateRequest, index int) error {
+	addr := strings.TrimSpace(r.URL)
+	if !s.hasTorrentProbe(addr) && !s.isTorrentAddress(addr) {
+		return errors.New("this is not a torrent")
+	}
+	r.Start = true
+	skip := r.Skip[:0:0]
+	for _, i := range r.Skip {
+		if i != index {
+			skip = append(skip, i)
+		}
+	}
+	r.Skip = skip
+	res, err := s.Create(r)
+	if err != nil {
+		return err
+	}
+	id := res.ID
+	if id == "" && res.Duplicate != nil {
+		id = res.Duplicate.ID
+	}
+	if id == "" {
+		return errors.New("the torrent could not be added")
+	}
+	return s.PlayTorrent(id, index)
 }

@@ -615,3 +615,94 @@ func TestBadCommands(t *testing.T) {
 	// Still answering.
 	h.call(msg{"cmd": "status"})
 }
+
+// streamed asks for the bytes of file index from off until they are in, and
+// checks them against want, the file's bytes.
+func (h *helper) streamed(key, path string, index int, off, length int64, want []byte, extra msg) {
+	h.t.Helper()
+	req := msg{"cmd": "stream", "key": key, "file": index, "offset": off, "length": length, "ahead": 1 << 20}
+	for k, v := range extra {
+		req[k] = v
+	}
+	until := time.Now().Add(60 * time.Second)
+	for {
+		r := h.call(req)
+		if r.num("size") != int64(len(want)) {
+			h.t.Fatalf("stream: %v, want size %d", r, len(want))
+		}
+		if n := r.num("available"); n >= length {
+			if off+n > int64(len(want)) {
+				h.t.Fatalf("stream at %d: %d bytes available of a file of %d", off, n, len(want))
+			}
+			// What is said to be in is on the disk, as the seed has it.
+			f, err := os.Open(path)
+			if err != nil {
+				h.t.Fatal(err)
+			}
+			got := make([]byte, n)
+			_, err = f.ReadAt(got, off)
+			f.Close()
+			if err != nil {
+				h.t.Fatalf("reading %d bytes at %d: %v", n, off, err)
+			}
+			if !bytes.Equal(got, want[off:off+n]) {
+				h.t.Fatalf("the %d bytes at %d are not the seed's", n, off)
+			}
+			return
+		}
+		if time.Now().After(until) {
+			h.t.Fatalf("%d bytes at %d are not in after a minute: %v", length, off, r)
+		}
+		delete(req, "clear")
+		time.Sleep(50 * time.Millisecond)
+	}
+}
+
+func TestStream(t *testing.T) {
+	dir := t.TempDir()
+	root := filepath.Join(dir, "seed", "Film")
+	makeFile(t, filepath.Join(root, "a.txt"), 70001)
+	film := makeFile(t, filepath.Join(root, "film.mkv"), 2<<20+777)
+	tf := filepath.Join(dir, "film.torrent")
+	createTorrent(t, root, tf, 32<<10)
+	port := seed(t, tf, filepath.Join(dir, "seed"), nil)
+
+	h := start(t)
+	h.listen()
+	info := h.call(msg{"cmd": "inspect", "torrent": tf})
+	index := -1
+	for i, f := range info.list("files") {
+		if f.str("path") == "Film/film.mkv" {
+			index = i
+		}
+	}
+	if index < 0 {
+		t.Fatalf("inspect: %v", info)
+	}
+	got := filepath.Join(dir, "got")
+	h.call(msg{"cmd": "add", "key": "l", "torrent": tf, "save_path": got, "peers": peer(port)})
+	path := filepath.Join(got, "Film", "film.mkv")
+	// Toward the end first, as a player reads a video's index, then from
+	// the start, and from a piece's middle.
+	h.streamed("l", path, index, int64(len(film))-5000, 5000, film, msg{"clear": true})
+	h.streamed("l", path, index, 0, 100000, film, msg{"clear": true})
+	h.streamed("l", path, index, 1<<20+12345, 40000, film, nil)
+	if r := h.call(msg{"cmd": "stream", "key": "l", "file": index, "offset": len(film)}); r.num("available") != 0 {
+		t.Errorf("stream at the end: %v", r)
+	}
+	for _, bad := range []msg{
+		{"cmd": "stream", "key": "l", "file": index, "offset": len(film) + 1},
+		{"cmd": "stream", "key": "l", "file": 99, "offset": 0},
+		{"cmd": "stream", "key": "nope", "file": index, "offset": 0},
+	} {
+		if r := h.try(bad); r.flag("ok") {
+			t.Errorf("%v: %v", bad, r)
+		}
+	}
+	// Once it is all in, all of it is available from anywhere.
+	h.event("finished", 60*time.Second, nil)
+	r := h.call(msg{"cmd": "stream", "key": "l", "file": index, "offset": 1000, "length": 1})
+	if r.num("available") != int64(len(film))-1000 {
+		t.Errorf("stream once finished: %v", r)
+	}
+}

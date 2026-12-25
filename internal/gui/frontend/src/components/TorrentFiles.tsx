@@ -1,6 +1,7 @@
 // A torrent's files in the New Download window, each with a box to leave it
 // out and its priority, and the pieces map of its progress window.
 
+import { Play } from "lucide-react";
 import type { TorrentFileRow } from "../bindings/odm/internal/gui/models";
 import { humanBytes } from "../format";
 import { t, tf } from "../i18n";
@@ -31,6 +32,30 @@ export function PrioritySelect({ value, onChange, disabled }: { value: number; o
   );
 }
 
+// playable reports a video or audio file, which can be watched while the
+// torrent downloads.
+export const playable = (path: string) => /\.(mp4|m4v|mkv|webm|mov|avi|wmv|ts|m2ts|mpe?g|flv|ogv|mp3|m4a|flac|ogg|opus|wav)$/i.test(path);
+
+// PlayFile is the small button that plays a torrent's file.
+export function PlayFile({ onPlay, disabled }: { onPlay: () => void; disabled?: boolean }) {
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      title={t("Watch it while it downloads")}
+      aria-label={t("Play")}
+      className="inline-flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground disabled:pointer-events-none disabled:opacity-50 [&>svg]:size-3.5"
+      onClick={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        onPlay();
+      }}
+    >
+      <Play />
+    </button>
+  );
+}
+
 // inFolder is a file's path without the torrent's own folder, as it is
 // saved.
 const inFolder = (path: string) => (path.includes("/") ? path.slice(path.indexOf("/") + 1) : path);
@@ -41,12 +66,15 @@ export function TorrentFiles({
   onSkip,
   prio,
   onPrio,
+  onPlay,
 }: {
   files: TorrentFileRow[];
   skip: Set<number>;
   onSkip: (s: Set<number>) => void;
   prio: Record<number, number>;
   onPrio: (p: Record<number, number>) => void;
+  // onPlay watches a file while the torrent downloads.
+  onPlay?: (index: number) => void;
 }) {
   const real = files.map((f, i) => ({ ...f, i })).filter((f) => !f.pad);
   const chosen = real.filter((f) => !skip.has(f.i));
@@ -80,6 +108,7 @@ export function TorrentFiles({
               <span className="min-w-0 flex-1 truncate" title={inFolder(f.path)}>
                 {inFolder(f.path)}
               </span>
+              {onPlay && playable(f.path) && <PlayFile onPlay={() => onPlay(f.i)} />}
               <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{humanBytes(f.size) || "0 B"}</span>
               <PrioritySelect value={prio[f.i] ?? PRIORITY_NORMAL} disabled={skip.has(f.i)} onChange={(p) => onPrio({ ...prio, [f.i]: p })} />
             </label>

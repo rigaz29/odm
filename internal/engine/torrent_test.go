@@ -24,6 +24,7 @@ type fakeTorrents struct {
 	setFiles []map[int]string
 	prios    [][]int // each SetFiles' priorities
 	limits   [][2]int64
+	streams  [][2]int64 // each Stream's file and offset
 	watchers map[string]chan TorrentEvent
 	save     map[string]string         // id -> save path
 	names    map[string]map[int]string // id -> current names
@@ -156,6 +157,17 @@ func (f *fakeTorrents) SetLimits(ctx context.Context, id string, down, up int64)
 }
 
 func (f *fakeTorrents) Reconfigure() {}
+
+// Stream says the whole file is there, as the fake writes it at once.
+func (f *fakeTorrents) Stream(ctx context.Context, id string, index int, off, n, ahead int64, clear bool) (int64, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.streams = append(f.streams, [2]int64{int64(index), off})
+	if index < 0 || index >= len(f.meta.Files) {
+		return 0, errors.New("no such file")
+	}
+	return max(f.meta.Files[index].Size-off, 0), nil
+}
 
 func (f *fakeTorrents) Detail(ctx context.Context, id string) (TorrentDetail, error) {
 	return TorrentDetail{Pieces: []byte{0x80}, Count: 1, FileDone: []int64{1}}, nil

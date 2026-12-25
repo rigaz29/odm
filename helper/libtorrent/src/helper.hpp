@@ -64,6 +64,7 @@ class Helper {
   json cmd_status(json const& msg);
   json cmd_pieces(json const& msg);
   json cmd_file_progress(json const& msg);
+  json cmd_stream(json const& msg);
 
   void handle_alerts();
   void on_alert(lt::alert* a);

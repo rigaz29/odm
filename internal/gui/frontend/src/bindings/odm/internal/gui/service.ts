@@ -338,10 +338,28 @@ export function PlayInfo(token: string): $CancellablePromise<$models.PlayInfo> {
 }
 
 /**
+ * PlayNewTorrent adds the New Download window's torrent as a download that
+ * starts at once, with the file of index in it, and watches that file. The
+ * same torrent in the list already is played from there.
+ */
+export function PlayNewTorrent(r: $models.CreateRequest, index: number): $CancellablePromise<void> {
+    return $Call.ByID(3004712374, r, index);
+}
+
+/**
  * PlayOnTop keeps the player window above the others, or not.
  */
 export function PlayOnTop(token: string, on: boolean): $CancellablePromise<void> {
     return $Call.ByID(444589974, token, on);
+}
+
+/**
+ * PlayTorrent watches the file of index of the torrent download id while
+ * it downloads: a file left out is downloaded after all, and the download
+ * starts at once if it is not running.
+ */
+export function PlayTorrent(id: string, index: number): $CancellablePromise<void> {
+    return $Call.ByID(687832384, id, index);
 }
 
 /**

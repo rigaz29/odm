@@ -1414,7 +1414,8 @@ export class OptionsForm {
  * PlayInfo is what the player window shows. Src is the address the page
  * plays, Kind how ("file", "hls" or "dash"); a video page's (Page) is
  * read by yt-dlp first. Error says why it cannot be played here, when it
- * cannot; Players can still be offered then.
+ * cannot; Players can still be offered then. Download offers the window's
+ * Download button: not for a torrent's file, a download already.
  */
 export class PlayInfo {
     "title": string;
@@ -1423,6 +1424,7 @@ export class PlayInfo {
     "page": string;
     "players": play$0.Player[];
     "error": string;
+    "download": boolean;
 
     /** Creates a new PlayInfo instance. */
     constructor($$source: Partial<PlayInfo> = {}) {
@@ -1443,6 +1445,9 @@ export class PlayInfo {
         }
         if (!("error" in $$source)) {
             this["error"] = "";
+        }
+        if (!("download" in $$source)) {
+            this["download"] = false;
         }
 
         Object.assign(this, $$source);

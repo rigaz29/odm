@@ -6,6 +6,19 @@ All notable changes to ODM are documented here. The format is based on
 
 ## [Unreleased]
 
+### Added
+
+- Watch a torrent's video while it downloads: ▶ beside a video or audio
+  file in the progress window, or in New Download for a magnet link or a
+  `.torrent` file, opens it in the player window, or through Open in… in
+  VLC, mpv and the others. The torrent is a download as any other and
+  keeps its files. ODM serves the file on 127.0.0.1 as its pieces come
+  and has `odm-libtorrent` fetch the pieces the player reads first (the
+  new `stream` command, in `odm-libtorrent` p1-2.1.2-4), so playing starts
+  in seconds and seeking works. A file left out is downloaded after all,
+  and a download that is not running starts at once, past the number of
+  downloads at once. An older `odm-libtorrent` says to update it.
+
 ## [0.8.1] - 2026-12-24
 
 ### Added

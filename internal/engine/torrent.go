@@ -74,6 +74,12 @@ type TorrentBackend interface {
 	Reconfigure()
 	// Detail is what a running torrent's progress window shows.
 	Detail(ctx context.Context, id string) (TorrentDetail, error)
+	// Stream has the running torrent fetch n bytes of its file index from
+	// off before its other pieces, and ahead bytes after them next, and
+	// returns how many bytes from off are on the disk; clear first drops
+	// what earlier calls asked for. 0 and no error: not yet (the torrent
+	// is still being set up).
+	Stream(ctx context.Context, id string, index int, off, n, ahead int64, clear bool) (int64, error)
 	// Remove takes the torrent out of the session, deleting what it
 	// downloaded when deleteFiles is set, and returns once it is gone. A
 	// torrent that is not in the session is not an error.

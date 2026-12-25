@@ -76,6 +76,10 @@ export interface Api {
   playExternal(token: string, player: string): Promise<void>;
   playDownload(token: string): Promise<void>;
   playOnTop(token: string, on: boolean): Promise<void>;
+  // playTorrent watches a torrent download's file while it downloads;
+  // playNewTorrent adds the New Download form's torrent first.
+  playTorrent(id: string, index: number): Promise<void>;
+  playNewTorrent(req: CreateRequest, index: number): Promise<void>;
   prefill(token: string): Promise<AddPrefill>;
   dropPrefill(token: string): Promise<void>;
   probe(address: string, token: string): Promise<ProbeResult>;
@@ -220,6 +224,8 @@ const wailsApi: Api = {
   playExternal: (token, player) => Service.PlayExternal(token, player),
   playDownload: (token) => Service.PlayDownload(token),
   playOnTop: (token, on) => Service.PlayOnTop(token, on),
+  playTorrent: (id, index) => Service.PlayTorrent(id, index),
+  playNewTorrent: (req, index) => Service.PlayNewTorrent(req, index),
   prefill: (token) => Service.Prefill(token),
   dropPrefill: (token) => Service.DropPrefill(token),
   probe: (address, token) => Service.Probe(address, token),

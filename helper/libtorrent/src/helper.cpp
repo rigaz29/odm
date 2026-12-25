@@ -354,6 +354,7 @@ Helper::json Helper::dispatch(std::string const& cmd, json const& msg) {
   if (cmd == "status") return cmd_status(msg);
   if (cmd == "pieces") return cmd_pieces(msg);
   if (cmd == "file_progress") return cmd_file_progress(msg);
+  if (cmd == "stream") return cmd_stream(msg);
   if (cmd == "quit") {
     quitting_ = true;
     return json::object();
@@ -579,6 +580,54 @@ Helper::json Helper::cmd_pieces(json const& msg) {
 Helper::json Helper::cmd_file_progress(json const& msg) {
   Torrent& t = torrent(msg);
   return {{"files", t.handle.file_progress()}};
+}
+
+// cmd_stream serves a file being watched while it downloads: the pieces
+// from offset on, for length bytes and ahead more, are fetched before the
+// others, in their order, and the reply says how many bytes from offset are
+// on the disk already. A piece counts once libtorrent has it, which is once
+// it passed its hash check and its blocks are written.
+Helper::json Helper::cmd_stream(json const& msg) {
+  Torrent& t = torrent(msg);
+  auto ti = t.handle.torrent_file();
+  if (!ti) throw std::runtime_error("the torrent has no metadata yet");
+  lt::file_storage const& fs = ti->layout();
+  int index = msg.at("file").get<int>();
+  if (index < 0 || index >= fs.num_files()) throw std::runtime_error("no file " + std::to_string(index));
+  lt::file_index_t f{index};
+  std::int64_t size = fs.file_size(f);
+  std::int64_t off = msg.at("offset").get<std::int64_t>();
+  std::int64_t length = std::max<std::int64_t>(msg.value("length", std::int64_t(1)), 1);
+  std::int64_t ahead = std::max<std::int64_t>(msg.value("ahead", std::int64_t(0)), 0);
+  if (off < 0 || off > size) throw std::runtime_error("offset past the end of the file");
+  // A new place to read from: the pieces asked for before are no longer
+  // more urgent than the others.
+  if (msg.value("clear", false)) t.handle.clear_piece_deadlines();
+  if (off == size) return {{"available", 0}, {"size", size}};
+
+  std::int64_t plen = ti->piece_length();
+  std::int64_t start = fs.file_offset(f);
+  int first = static_cast<int>((start + off) / plen);
+  int need = static_cast<int>((start + std::min(size, off + length) - 1) / plen);
+  int last = static_cast<int>((start + std::min(size, off + length + ahead) - 1) / plen);
+  lt::torrent_status st = t.handle.status(lt::torrent_handle::query_pieces);
+  auto has = [&](int p) {
+    return st.is_seeding || (p < st.pieces.size() && st.pieces.get_bit(lt::piece_index_t{p}));
+  };
+  // The bytes from off to the end of the last piece in a row it has.
+  int have = first - 1;
+  while (have < last && has(have + 1)) ++have;
+  std::int64_t available = 0;
+  if (have >= first) available = std::min(size, (have + 1) * plen - start) - off;
+  // The pieces wanted now first, then those read next: libtorrent asks the
+  // fastest peers for them, earliest deadline first.
+  int step = 0;
+  for (int p = have + 1; p <= last; ++p) {
+    if (has(p)) continue;
+    int ms = p <= need ? 0 : 100 * ++step;
+    t.handle.set_piece_deadline(lt::piece_index_t{p}, ms);
+  }
+  return {{"available", available}, {"size", size}};
 }
 
 void Helper::handle_alerts() {

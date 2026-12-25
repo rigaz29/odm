@@ -789,6 +789,31 @@ func (s *Session) Detail(ctx context.Context, id string) (engine.TorrentDetail, 
 	return engine.TorrentDetail{Pieces: bits, Count: p.Count, FileDone: f.Files}, nil
 }
 
+// Stream has the torrent id fetch n bytes of its file index from off
+// first, and ahead bytes after them next, and returns how many bytes from
+// off are on the disk. A torrent the program does not have yet, or whose
+// metadata it is still reading from its resume data, has none yet.
+func (s *Session) Stream(ctx context.Context, id string, index int, off, n, ahead int64, clear bool) (int64, error) {
+	c := s.in(id)
+	if c == nil {
+		return 0, nil
+	}
+	var r struct {
+		Available int64 `json:"available"`
+	}
+	err := c.Call(ctx, "stream", map[string]any{"key": id, "file": index, "offset": off, "length": n,
+		"ahead": ahead, "clear": clear}, &r)
+	switch {
+	case err == nil:
+		return r.Available, nil
+	case strings.HasPrefix(err.Error(), `unknown command "stream"`):
+		return 0, fmt.Errorf("odm-libtorrent %s cannot play torrents yet: update it in Setup", c.Hello().Version)
+	case strings.HasPrefix(err.Error(), "the torrent has no metadata yet"):
+		return 0, nil
+	}
+	return 0, err
+}
+
 // Close stops the program, which first saves its torrents' resume data.
 func (s *Session) Close() {
 	s.mu.Lock()

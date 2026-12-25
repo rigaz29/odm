@@ -165,9 +165,11 @@ export function PlayerWindow({ token }: { token: string }) {
             </DropdownMenuContent>
           </DropdownMenu>
         )}
-        <Button size="sm" onClick={() => api.playDownload(token).catch(failed)}>
-          <Download /> {t("Download")}
-        </Button>
+        {info?.download && (
+          <Button size="sm" onClick={() => api.playDownload(token).catch(failed)}>
+            <Download /> {t("Download")}
+          </Button>
+        )}
         <Button size="sm" variant="ghost" title={onTop ? t("Stop keeping on top") : t("Keep on top")} onClick={pin}>
           {onTop ? <Pin /> : <PinOff />}
         </Button>

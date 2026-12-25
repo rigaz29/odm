@@ -245,28 +245,32 @@ export function AddForm(props: {
   const realFiles = (torrent?.files ?? []).filter((f) => !f.pad).length;
   const noFiles = realFiles > 0 && (torrent?.files ?? []).every((f, i) => f.pad || skip.has(i));
 
+  // request is what the form says, to add it.
+  const request = (start: boolean, again: boolean) =>
+    new CreateRequest({
+      token: props.token,
+      url,
+      folder,
+      fileName: name,
+      description,
+      checksum,
+      category,
+      queue,
+      connections: Number.parseInt(connections, 10) || 0,
+      quality,
+      audio,
+      start,
+      again,
+      skip: torrent ? [...skip] : [],
+      priorities: torrent ? prio : {},
+      convert: showConvert ? (convert && canConvert ? "hevc" : "keep") : "",
+    });
+
   const create = async (start: boolean, again: boolean) => {
     setBusy(true);
     setError("");
     try {
-      const res = await api.create({
-        token: props.token,
-        url,
-        folder,
-        fileName: name,
-        description,
-        checksum,
-        category,
-        queue,
-        connections: Number.parseInt(connections, 10) || 0,
-        quality,
-        audio,
-        start,
-        again,
-        skip: torrent ? [...skip] : [],
-        priorities: torrent ? prio : {},
-        convert: showConvert ? (convert && canConvert ? "hevc" : "keep") : "",
-      });
+      const res = await api.create(request(start, again));
       if (res.duplicate) {
         setDuplicate({ item: res.duplicate, start, sameTorrent: res.sameTorrent, noAgain: res.noAgain });
         return;
@@ -285,6 +289,21 @@ export function AddForm(props: {
     setError("");
     try {
       await api.play(new CreateRequest({ token: props.token, url, fileName: name }));
+      props.onDone();
+    } catch (e) {
+      setError(String((e as Error)?.message ?? e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // playFile adds the torrent, started, and watches its file of index
+  // while it downloads.
+  const playFile = async (index: number) => {
+    setBusy(true);
+    setError("");
+    try {
+      await api.playNewTorrent(request(true, false), index);
       props.onDone();
     } catch (e) {
       setError(String((e as Error)?.message ?? e));
@@ -459,7 +478,14 @@ export function AddForm(props: {
         />
         {torrent && realFiles > 0 && (
           <div className="mt-3">
-            <TorrentFiles files={torrent.files} skip={skip} onSkip={setSkip} prio={prio} onPrio={setPrio} />
+            <TorrentFiles
+              files={torrent.files}
+              skip={skip}
+              onSkip={setSkip}
+              prio={prio}
+              onPrio={setPrio}
+              onPlay={torrent.needsProgram || busy ? undefined : (i) => void playFile(i)}
+            />
           </div>
         )}
         {torrent?.firstTorrent && (

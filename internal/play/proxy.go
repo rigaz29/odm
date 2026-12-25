@@ -8,6 +8,9 @@
 // manifest (DASH) that names its pieces relative to itself then names
 // them under the same token without being changed; the addresses it gives
 // in full, or from the root of its host, are rewritten to that form.
+//
+// A file on this computer that is still being written (a torrent's video
+// while it downloads) is served under /f/<token>/<name> (local.go).
 package play
 
 import (
@@ -49,6 +52,9 @@ type Source struct {
 	// Page is the video page yt-dlp read it from, for a player that reads
 	// such pages itself (mpv), in its best quality.
 	Page string
+	// Local is a file on this computer still being written, served in
+	// place of URL.
+	Local Growing
 }
 
 const (
@@ -89,6 +95,9 @@ func New(client func(manifest string) *http.Client) *Proxy {
 // Add keeps src and returns the address to play it at. The proxy starts
 // listening on the first call.
 func (p *Proxy) Add(src Source) (string, error) {
+	if src.Local != nil {
+		return p.addLocal(src)
+	}
 	u, err := url.Parse(strings.TrimSpace(src.URL))
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
 		return "", errors.New("only an http or https address can be played")
@@ -211,19 +220,24 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
+	if token, ok := localToken(r); ok {
+		if e := p.use(w, token); e != nil && e.src.Local != nil {
+			serveLocal(w, r, e.src.Local)
+		} else if e != nil {
+			http.NotFound(w, r)
+		}
+		return
+	}
 	token, u, ok := origin(r)
 	if !ok {
 		http.NotFound(w, r)
 		return
 	}
-	p.mu.Lock()
-	e := p.sources[token]
-	if e != nil {
-		e.used = p.now()
-	}
-	p.mu.Unlock()
-	if e == nil {
-		http.Error(w, "this video is no longer open in ODM", http.StatusNotFound)
+	e := p.use(w, token)
+	if e == nil || e.src.Local != nil {
+		if e != nil {
+			http.NotFound(w, r)
+		}
 		return
 	}
 
@@ -274,6 +288,21 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodGet {
 		io.Copy(w, resp.Body)
 	}
+}
+
+// use is the source of token, marked as read now; nil, with the answer
+// written, when there is none.
+func (p *Proxy) use(w http.ResponseWriter, token string) *entry {
+	p.mu.Lock()
+	e := p.sources[token]
+	if e != nil {
+		e.used = p.now()
+	}
+	p.mu.Unlock()
+	if e == nil {
+		http.Error(w, "this video is no longer open in ODM", http.StatusNotFound)
+	}
+	return e
 }
 
 // isPlaylist reports an HLS playlist or DASH manifest, by its type or,

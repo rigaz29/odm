@@ -134,6 +134,17 @@ high bit of the first byte.
 
 `{"key"}`. The reply has `files`: the bytes downloaded of each file.
 
+### stream
+
+`{"key", "file", "offset", "length", "ahead", "clear"}`: the file of index
+`file` is being watched while it downloads. Its pieces from byte `offset`
+of the file on, for `length` bytes, are fetched before all others, and those
+for `ahead` bytes after them next, in their order. `clear` first drops the
+deadlines of earlier calls (the player went elsewhere in the file). The
+reply has `available`, how many bytes from `offset` on are on the disk (0
+when the piece at `offset` is not), and the file's `size`. A file left out
+(priority 0) is not fetched: give it a priority first.
+
 ### quit
 
 Like closing the input: the program saves resume data, sends `bye` and
